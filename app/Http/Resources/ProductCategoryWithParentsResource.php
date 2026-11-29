@@ -2,10 +2,22 @@
 
 namespace App\Http\Resources;
 
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ProductCategoryWithParentsResource extends JsonResource
 {
+    /**
+     * novelSearch only eager-loads direct relations, and the product group sits one level further
+     * up (category -> family -> group). Loaded here for the whole page at once to avoid N+1.
+     */
+    public static function collection($resource)
+    {
+        (new EloquentCollection($resource->all()))->loadMissing('productFamily.productGroup');
+
+        return parent::collection($resource);
+    }
+
     public function toArray($request)
     {
         return [
