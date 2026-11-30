@@ -58,6 +58,7 @@ class Kernel extends HttpKernel
      * @var array
      */
     protected $routeMiddleware = [
+        'admin.only' => \App\Http\Middleware\EnsureAdmin::class,
         'auth' => \App\Http\Middleware\Authenticate::class,
         'jwt.verify' => \App\Http\Middleware\JwtAuthenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,

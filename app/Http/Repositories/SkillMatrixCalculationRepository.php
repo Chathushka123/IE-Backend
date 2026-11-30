@@ -237,6 +237,7 @@ class SkillMatrixCalculationRepository
                     'id' => $study->id,
                     'study_date' => optional($study->study_date)->format('Y-m-d'),
                     'time_study_type' => $study->time_study_type,
+                    'source' => $study->source,
                     'smv' => $study->smv,
                     'avg_cycle_ms' => $study->avg_cycle_ms,
                     'total_productive_ms' => $study->total_productive_ms,

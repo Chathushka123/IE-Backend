@@ -27,6 +27,9 @@ class TimeStudy extends Model
     protected $fillable = [
         'factory_id',
         'study_date',
+        'source',
+        'import_batch_id',
+        'import_key',
         'time_study_type',
         'operation_id',
         'style_id',
@@ -64,6 +67,9 @@ class TimeStudy extends Model
         'slowest_cycle_ms',
         'efficiency_pct',
     ];
+
+    // Internal uniqueness guard for imported rows; clients have no use for it.
+    protected $hidden = ['import_key'];
 
     protected $casts = [
         'study_date' => 'date',

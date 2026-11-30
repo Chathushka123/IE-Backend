@@ -131,6 +131,19 @@ Route::prefix('v1')->group(function () {
         Route::post('timeStudies/{id}/applySmv', 'Api\TimeStudyController@applySmv')->name('timeStudies.applySmv');
         Route::post('timeStudies/{id}/review', 'Api\TimeStudyController@review')->name('timeStudies.review');
 
+        // Imported Efficiencies: values calculated before the customer used this system. Administrators only.
+        Route::group(['middleware' => 'admin.only', 'prefix' => 'importedEfficiencies'], function () {
+            Route::get('/', 'Api\ImportedEfficiencyController@index')->name('importedEfficiencies.index');
+            Route::post('/', 'Api\ImportedEfficiencyController@store')->name('importedEfficiencies.store');
+            Route::get('template', 'Api\ImportedEfficiencyController@template')->name('importedEfficiencies.template');
+            Route::post('preview', 'Api\ImportedEfficiencyController@preview')->name('importedEfficiencies.preview');
+            Route::post('import', 'Api\ImportedEfficiencyController@import')->name('importedEfficiencies.import');
+            Route::get('batches', 'Api\ImportedEfficiencyController@batches')->name('importedEfficiencies.batches');
+            Route::delete('batches/{id}', 'Api\ImportedEfficiencyController@revertBatch')->name('importedEfficiencies.revertBatch');
+            Route::put('{id}', 'Api\ImportedEfficiencyController@update')->name('importedEfficiencies.update');
+            Route::delete('{id}', 'Api\ImportedEfficiencyController@destroy')->name('importedEfficiencies.destroy');
+        });
+
         // Time Study Templates — specific paths must come before {id} wildcard
         Route::get('timeStudyTemplates', 'Api\TimeStudyTemplateController@index')->name('timeStudyTemplates.index');
         Route::get('timeStudyTemplates/resolve', 'Api\TimeStudyTemplateController@resolve')->name('timeStudyTemplates.resolve');

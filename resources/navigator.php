@@ -105,6 +105,13 @@ $navigator_json = '
           "path":"/ts/time-study"
         },
         {
+          "caption":"Imported Efficiencies",
+          "icon":"fas fa-file-import",
+          "type":"node",
+          "permitted" : 0,
+          "path":"/ts/imported-efficiencies"
+        },
+        {
           "caption":"Skill Matrix",
           "icon":"fas fa-table-cells",
           "type":"node",
