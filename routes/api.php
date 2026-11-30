@@ -218,6 +218,19 @@ Route::prefix('v1')->group(function () {
         Route::put('factoryHolidays/{id}', 'Api\FactoryHolidayController@update')->name('factoryHolidays.update');
         Route::delete('factoryHolidays/{id}', 'Api\FactoryHolidayController@destroy')->name('factoryHolidays.destroy');
 
+        // Shift Management — shift master, each shift's week, and the dates shifts are mapped to
+        Route::get('shifts', 'Api\ShiftController@index')->name('shifts.index');
+        Route::post('shifts', 'Api\ShiftController@store')->name('shifts.store');
+        Route::put('shifts/{id}/details', 'Api\ShiftController@saveDetails')->name('shifts.saveDetails');
+        Route::put('shifts/{id}', 'Api\ShiftController@update')->name('shifts.update');
+        Route::delete('shifts/{id}', 'Api\ShiftController@destroy')->name('shifts.destroy');
+        Route::get('dailyShiftMappings', 'Api\DailyShiftMappingController@index')->name('dailyShiftMappings.index');
+        Route::post('dailyShiftMappings/autoMap', 'Api\DailyShiftMappingController@autoMap')->name('dailyShiftMappings.autoMap');
+        Route::post('dailyShiftMappings/bulkRemove', 'Api\DailyShiftMappingController@bulkRemove')->name('dailyShiftMappings.bulkRemove');
+        Route::post('dailyShiftMappings', 'Api\DailyShiftMappingController@store')->name('dailyShiftMappings.store');
+        Route::put('dailyShiftMappings/{id}', 'Api\DailyShiftMappingController@update')->name('dailyShiftMappings.update');
+        Route::delete('dailyShiftMappings/{id}', 'Api\DailyShiftMappingController@destroy')->name('dailyShiftMappings.destroy');
+
         // Gap Analysis — live-computed Team Plan x Operation headcount/quality gap matrix
         Route::get('gapAnalysis', 'Api\GapAnalysisController@matrix')->name('gapAnalysis.matrix');
         Route::get('gapAnalysis/cell', 'Api\GapAnalysisController@cell')->name('gapAnalysis.cell');

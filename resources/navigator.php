@@ -36,6 +36,13 @@ $navigator_json = '
             "type":"node",
             "permitted" : 0,
             "path":"/ie/employees"
+         },
+         {
+            "caption":"Shift Management",
+            "icon":"fas fa-user-clock",
+            "type":"node",
+            "permitted" : 0,
+            "path":"/ie/shift-management"
          }
        ]
     },
