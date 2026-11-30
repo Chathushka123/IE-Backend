@@ -131,6 +131,19 @@ Route::prefix('v1')->group(function () {
         Route::post('timeStudies/{id}/applySmv', 'Api\TimeStudyController@applySmv')->name('timeStudies.applySmv');
         Route::post('timeStudies/{id}/review', 'Api\TimeStudyController@review')->name('timeStudies.review');
 
+        // Imported Efficiencies: values calculated before the customer used this system. Administrators only.
+        Route::group(['middleware' => 'admin.only', 'prefix' => 'importedEfficiencies'], function () {
+            Route::get('/', 'Api\ImportedEfficiencyController@index')->name('importedEfficiencies.index');
+            Route::post('/', 'Api\ImportedEfficiencyController@store')->name('importedEfficiencies.store');
+            Route::get('template', 'Api\ImportedEfficiencyController@template')->name('importedEfficiencies.template');
+            Route::post('preview', 'Api\ImportedEfficiencyController@preview')->name('importedEfficiencies.preview');
+            Route::post('import', 'Api\ImportedEfficiencyController@import')->name('importedEfficiencies.import');
+            Route::get('batches', 'Api\ImportedEfficiencyController@batches')->name('importedEfficiencies.batches');
+            Route::delete('batches/{id}', 'Api\ImportedEfficiencyController@revertBatch')->name('importedEfficiencies.revertBatch');
+            Route::put('{id}', 'Api\ImportedEfficiencyController@update')->name('importedEfficiencies.update');
+            Route::delete('{id}', 'Api\ImportedEfficiencyController@destroy')->name('importedEfficiencies.destroy');
+        });
+
         // Time Study Templates — specific paths must come before {id} wildcard
         Route::get('timeStudyTemplates', 'Api\TimeStudyTemplateController@index')->name('timeStudyTemplates.index');
         Route::get('timeStudyTemplates/resolve', 'Api\TimeStudyTemplateController@resolve')->name('timeStudyTemplates.resolve');
@@ -195,6 +208,28 @@ Route::prefix('v1')->group(function () {
         Route::post('styleTaActions/import', 'Api\StyleTaActionController@import')->name('styleTaActions.import');
         Route::post('styleTaActions', 'Api\StyleTaActionController@store')->name('styleTaActions.store');
         Route::put('styleTaActions/{id}', 'Api\StyleTaActionController@update')->name('styleTaActions.update');
+
+        // Holiday Calendar — specific paths must come before {id} wildcard
+        Route::get('factoryHolidays', 'Api\FactoryHolidayController@index')->name('factoryHolidays.index');
+        Route::post('factoryHolidays/bulkMark', 'Api\FactoryHolidayController@bulkMark')->name('factoryHolidays.bulkMark');
+        Route::post('factoryHolidays/bulkRemove', 'Api\FactoryHolidayController@bulkRemove')->name('factoryHolidays.bulkRemove');
+        Route::post('factoryHolidays/copy', 'Api\FactoryHolidayController@copy')->name('factoryHolidays.copy');
+        Route::post('factoryHolidays', 'Api\FactoryHolidayController@store')->name('factoryHolidays.store');
+        Route::put('factoryHolidays/{id}', 'Api\FactoryHolidayController@update')->name('factoryHolidays.update');
+        Route::delete('factoryHolidays/{id}', 'Api\FactoryHolidayController@destroy')->name('factoryHolidays.destroy');
+
+        // Shift Management — shift master, each shift's week, and the dates shifts are mapped to
+        Route::get('shifts', 'Api\ShiftController@index')->name('shifts.index');
+        Route::post('shifts', 'Api\ShiftController@store')->name('shifts.store');
+        Route::put('shifts/{id}/details', 'Api\ShiftController@saveDetails')->name('shifts.saveDetails');
+        Route::put('shifts/{id}', 'Api\ShiftController@update')->name('shifts.update');
+        Route::delete('shifts/{id}', 'Api\ShiftController@destroy')->name('shifts.destroy');
+        Route::get('dailyShiftMappings', 'Api\DailyShiftMappingController@index')->name('dailyShiftMappings.index');
+        Route::post('dailyShiftMappings/autoMap', 'Api\DailyShiftMappingController@autoMap')->name('dailyShiftMappings.autoMap');
+        Route::post('dailyShiftMappings/bulkRemove', 'Api\DailyShiftMappingController@bulkRemove')->name('dailyShiftMappings.bulkRemove');
+        Route::post('dailyShiftMappings', 'Api\DailyShiftMappingController@store')->name('dailyShiftMappings.store');
+        Route::put('dailyShiftMappings/{id}', 'Api\DailyShiftMappingController@update')->name('dailyShiftMappings.update');
+        Route::delete('dailyShiftMappings/{id}', 'Api\DailyShiftMappingController@destroy')->name('dailyShiftMappings.destroy');
 
         // Gap Analysis — live-computed Team Plan x Operation headcount/quality gap matrix
         Route::get('gapAnalysis', 'Api\GapAnalysisController@matrix')->name('gapAnalysis.matrix');

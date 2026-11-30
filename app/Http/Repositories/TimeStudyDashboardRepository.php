@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Support\FactoryContext;
 use App\Support\RequestTimezone;
+use App\Support\TimeStudy\ImportedBaseline;
 
 class TimeStudyDashboardRepository
 {
@@ -20,8 +21,10 @@ class TimeStudyDashboardRepository
      */
     /**
      * @param bool $matrixOnly Restrict to studies that may feed skill-level calculations: approved
-     *                         studies of templates that count towards the skill matrix. Reports
-     *                         and the dashboard leave it off and see every study with its status.
+     *                         studies of templates that count towards the skill matrix, plus imported
+     *                         efficiencies not yet replaced (see ImportedBaseline). Reports and the
+     *                         dashboard leave it off and see every recorded study with its status;
+     *                         imported values are not studies anyone conducted, so they are left out.
      */
     public static function baseQuery(array $filters, bool $matrixOnly = false)
     {
@@ -30,6 +33,9 @@ class TimeStudyDashboardRepository
         if ($matrixOnly) {
             $query->where('time_studies.counts_in_matrix', true)
                 ->where('time_studies.status', 'approved');
+            ImportedBaseline::excludeReplaced($query);
+        } else {
+            $query->where('time_studies.source', ImportedBaseline::SOURCE_RECORDED);
         }
 
         if (!FactoryContext::isBypassed() && FactoryContext::isResolved()) {

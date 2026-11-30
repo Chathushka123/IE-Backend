@@ -39,12 +39,14 @@ class OperationsExport implements FromCollection, WithHeadings, WithMapping, Sho
             'Product Silhouette',
             // NAMING: the UI calls a base operation category an "Operation Process Group".
             'Operation Process Group',
-            'Operation Code',
-            'Operation',
+            'Base Operation Code',
+            'Base Operation',
             'Machine Category',
             'Machine Type',
-            'Description',
-            'Code',
+            // "Operation Code" is operations.code, what the efficiency upload matches on. Keep the
+            // description immediately before it so a VLOOKUP by description returns the code.
+            'Operation Description',
+            'Operation Code',
             'Grade',
             'Sequence No',
             'SMV',

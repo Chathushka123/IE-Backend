@@ -12,6 +12,7 @@ class TimeStudyWithParentsResource extends JsonResource
             'id' => $this->id,
             'factory_id' => $this->factory_id,
             'study_date' => $this->study_date,
+            'source' => $this->source,
             'time_study_type' => $this->time_study_type,
             'operation_id' => $this->operation_id,
             'style_id' => $this->style_id,

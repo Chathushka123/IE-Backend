@@ -100,6 +100,9 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             // re-uploading an exported file leaves this column ignored rather than
             // trying to set it directly.
             'Retirement Date',
+            // A repeat of column A at the far right, so a VLOOKUP by name, NIC or EPF No can return it
+            // (VLOOKUP only looks rightwards). Ignored on re-import.
+            'Employee No (for lookup)',
         ];
     }
 
@@ -146,6 +149,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             $employee->religion,
             $employee->epf_no,
             $this->toExcelDate($employee->retirement_date ? \Carbon\Carbon::parse($employee->retirement_date) : null),
+            $employee->employee_no,
         ];
     }
 

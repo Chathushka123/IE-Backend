@@ -36,6 +36,13 @@ $navigator_json = '
             "type":"node",
             "permitted" : 0,
             "path":"/ie/employees"
+         },
+         {
+            "caption":"Shift Management",
+            "icon":"fas fa-user-clock",
+            "type":"node",
+            "permitted" : 0,
+            "path":"/ie/shift-management"
          }
        ]
     },
@@ -103,6 +110,13 @@ $navigator_json = '
           "type":"node",
           "permitted" : 0,
           "path":"/ts/time-study"
+        },
+        {
+          "caption":"Imported Efficiencies",
+          "icon":"fas fa-file-import",
+          "type":"node",
+          "permitted" : 0,
+          "path":"/ts/imported-efficiencies"
         },
         {
           "caption":"Skill Matrix",
@@ -182,6 +196,13 @@ $navigator_json = '
           "type":"node",
           "permitted" : 0,
           "path":"/ie/gap-analysis"
+        },
+        {
+          "caption":"Holiday Calendar",
+          "icon":"fas fa-calendar-days",
+          "type":"node",
+          "permitted" : 0,
+          "path":"/ie/holiday-calendar"
         }
       ]
     },

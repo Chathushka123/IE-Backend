@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\TimeStudy;
 use App\Support\RequestTimezone;
+use App\Support\TimeStudy\ImportedBaseline;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromCollection;
@@ -102,6 +103,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
             'Down Time Entries',
             'Recorded At',
             'Conducted By',
+            'Source',
         ];
     }
 
@@ -138,6 +140,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
             $study->downtimes->map(fn ($d) => optional($d->reason)->name)->filter()->implode(', '),
             $study->created_at?->copy()->setTimezone(RequestTimezone::get())->format('Y-m-d H:i'),
             optional($study->conductedBy)->name,
+            $study->source === ImportedBaseline::SOURCE_IMPORTED ? 'Imported' : 'Recorded',
         ];
     }
 
@@ -191,6 +194,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
             'AA' => 25, // Down Time Entries
             'AB' => 16, // Recorded At
             'AC' => 22, // Conducted By
+            'AD' => 12, // Source
         ];
     }
 }

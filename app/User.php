@@ -72,6 +72,12 @@ class User extends Authenticatable implements JWTSubject
         return $this->belongsTo(Role::class);
     }
 
+    /** Holds the Admin role, or is the built-in system administrator. */
+    public function isAdmin(): bool
+    {
+        return $this->email === 'sysadmin@gmail.com' || optional($this->role)->role_code === 'Admin';
+    }
+
     public function factories()
     {
         return $this->belongsToMany(Factory::class, 'factory_user');
