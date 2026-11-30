@@ -182,6 +182,13 @@ $navigator_json = '
           "type":"node",
           "permitted" : 0,
           "path":"/ie/gap-analysis"
+        },
+        {
+          "caption":"Holiday Calendar",
+          "icon":"fas fa-calendar-days",
+          "type":"node",
+          "permitted" : 0,
+          "path":"/ie/holiday-calendar"
         }
       ]
     },

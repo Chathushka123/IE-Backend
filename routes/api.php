@@ -196,6 +196,15 @@ Route::prefix('v1')->group(function () {
         Route::post('styleTaActions', 'Api\StyleTaActionController@store')->name('styleTaActions.store');
         Route::put('styleTaActions/{id}', 'Api\StyleTaActionController@update')->name('styleTaActions.update');
 
+        // Holiday Calendar — specific paths must come before {id} wildcard
+        Route::get('factoryHolidays', 'Api\FactoryHolidayController@index')->name('factoryHolidays.index');
+        Route::post('factoryHolidays/bulkMark', 'Api\FactoryHolidayController@bulkMark')->name('factoryHolidays.bulkMark');
+        Route::post('factoryHolidays/bulkRemove', 'Api\FactoryHolidayController@bulkRemove')->name('factoryHolidays.bulkRemove');
+        Route::post('factoryHolidays/copy', 'Api\FactoryHolidayController@copy')->name('factoryHolidays.copy');
+        Route::post('factoryHolidays', 'Api\FactoryHolidayController@store')->name('factoryHolidays.store');
+        Route::put('factoryHolidays/{id}', 'Api\FactoryHolidayController@update')->name('factoryHolidays.update');
+        Route::delete('factoryHolidays/{id}', 'Api\FactoryHolidayController@destroy')->name('factoryHolidays.destroy');
+
         // Gap Analysis — live-computed Team Plan x Operation headcount/quality gap matrix
         Route::get('gapAnalysis', 'Api\GapAnalysisController@matrix')->name('gapAnalysis.matrix');
         Route::get('gapAnalysis/cell', 'Api\GapAnalysisController@cell')->name('gapAnalysis.cell');
