@@ -9,6 +9,7 @@ use App\ManagementHierarchy;
 use App\Factory;
 use App\Department;
 use App\Designation;
+use App\Shift;
 use App\Team;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Exception;
 
+use App\Http\Validators\EmployeeCommonValidator;
 use App\Http\Validators\EmployeeCreateValidator;
 use App\Http\Validators\EmployeeUpdateValidator;
 
@@ -32,6 +34,7 @@ class EmployeeRepository
     'management_hierarchy_id',
     'department_id',
     'team_id',
+    'shift_id',
     'employment_type',
     'employee_status',
     'reporting_manager_id',
@@ -84,6 +87,7 @@ class EmployeeRepository
     'department_id',
     'team_id',
     'designation_id',
+    'shift_id',
     'employment_type',
     'employee_category',
     'employee_status',
@@ -98,13 +102,15 @@ class EmployeeRepository
     'department_id' => Department::class,
     'team_id' => Team::class,
     'designation_id' => Designation::class,
+    'shift_id' => Shift::class,
   ];
 
   public static function createRec(array $rec)
   {
     $validator = Validator::make(
       $rec,
-      EmployeeCreateValidator::getCreateRules($rec)
+      EmployeeCreateValidator::getCreateRules($rec),
+      EmployeeCommonValidator::messages()
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);
@@ -128,10 +134,18 @@ class EmployeeRepository
       throw new \App\Exceptions\ConcurrencyCheckFailedException($entity);
     }
     $oldValues = $model->only(self::TRACKED_FIELDS);
+    // A shift belongs to one factory, so moving the employee to another factory drops it unless the
+    // caller names a shift of the new one. Decided before hydrate(), which would otherwise copy the old
+    // shift back in for a payload that doesn't mention it.
+    $factoryChanged = isset($rec['factory_id']) && (int) $rec['factory_id'] !== (int) $model->factory_id;
+    if ($factoryChanged && !array_key_exists('shift_id', $rec)) {
+      $rec['shift_id'] = null;
+    }
     Utilities::hydrate($model, $rec);
     $validator = Validator::make(
       $rec,
-      EmployeeUpdateValidator::getUpdateRules($model_id, $rec)
+      EmployeeUpdateValidator::getUpdateRules($model_id, $rec, $model->shift_id),
+      EmployeeCommonValidator::messages()
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);
@@ -366,6 +380,7 @@ class EmployeeRepository
     // to match the renamed team_id/base_team_id columns.
     self::setIfNotNull($rec, 'team_id', self::resolveForeignKey(Team::class, $row['production_line'] ?? null, 'Team', false));
     self::setIfNotNull($rec, 'base_team_id', self::resolveForeignKey(Team::class, $row['base_line'] ?? null, 'Base Team', false));
+    self::setIfNotNull($rec, 'shift_id', self::resolveShift($row['shift'] ?? null, $rec['factory_id']));
     self::setIfNotNull($rec, 'employee_status', self::blankToNull($row['employee_status'] ?? null));
 
     return $rec;
@@ -442,6 +457,29 @@ class EmployeeRepository
       throw new Exception("{$label} '{$value}' not found");
     }
     return $match->id;
+  }
+
+  /**
+   * Finds the shift an import cell names within the row's own factory, by code first and then by name.
+   * Not resolveForeignKey(): shift codes and names are only unique per factory, so a match across all
+   * factories could pick another factory's shift.
+   */
+  private static function resolveShift($value, $factoryId)
+  {
+    $value = self::blankToNull($value);
+    if ($value === null) {
+      return null;
+    }
+    $needle = Str::lower(trim($value));
+
+    foreach (['code', 'name'] as $column) {
+      $match = Shift::where('factory_id', $factoryId)->whereRaw("LOWER({$column}) = ?", [$needle])->first();
+      if ($match) {
+        return $match->id;
+      }
+    }
+
+    throw new Exception("Shift '{$value}' not found in the employee's factory");
   }
 
   private static function resolveReportingManager($value)

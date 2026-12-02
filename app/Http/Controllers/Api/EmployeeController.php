@@ -24,6 +24,7 @@ class EmployeeController extends Controller
         'management_hierarchy_id',
         'department_id',
         'team_id',
+        'shift_id',
         'employment_type',
         'employee_status',
         'reporting_manager_id',
@@ -60,6 +61,7 @@ class EmployeeController extends Controller
             'department',
             'designation',
             'team',
+            'shift',
             'reportingManager',
             'country',
         ]);
@@ -144,6 +146,7 @@ class EmployeeController extends Controller
                 'reportingManager:id,employee_no,full_name,first_name,last_name',
                 'team',
                 'baseTeam',
+                'shift',
             ])->findOrFail($id);
 
             return response()->json(['status' => 'success', 'data' => $employee], 200);

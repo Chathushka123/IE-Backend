@@ -2,8 +2,37 @@
 
 namespace App\Http\Validators;
 
+use Illuminate\Validation\Rule;
+
 class EmployeeCommonValidator
 {
+  /**
+   * An employee's shift must be a shift of the employee's own factory, and an active one — except that
+   * the shift the employee already has may stay even after it is made inactive.
+   *
+   * @param mixed $factoryId the employee's factory (as submitted)
+   * @param int|null $currentShiftId the shift the employee has now, when updating
+   */
+  public static function shiftRule($factoryId, $currentShiftId = null)
+  {
+    return ['nullable', 'integer', Rule::exists('shifts', 'id')->where(function ($query) use ($factoryId, $currentShiftId) {
+      $query->where('factory_id', is_scalar($factoryId) ? $factoryId : null)
+        ->where(function ($query) use ($currentShiftId) {
+          $query->where('is_active', true);
+          if ($currentShiftId !== null) {
+            $query->orWhere('id', $currentShiftId);
+          }
+        });
+    })];
+  }
+
+  public static function messages()
+  {
+    return [
+      'shift_id.exists' => "Select an active shift of the employee's factory.",
+    ];
+  }
+
   public static function getCommonRules()
   {
     return [

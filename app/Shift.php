@@ -34,6 +34,11 @@ class Shift extends Model
         return $this->hasMany(ShiftDetail::class)->orderBy('day_of_week');
     }
 
+    public function employees()
+    {
+        return $this->hasMany(Employee::class);
+    }
+
     public function dailyMappings()
     {
         return $this->hasMany(DailyShiftMapping::class);

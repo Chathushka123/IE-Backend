@@ -9,6 +9,7 @@ use App\Employee;
 use App\Http\Repositories\EmployeeRepository;
 use App\ManagementHierarchy;
 use App\Factory;
+use App\Shift;
 use App\Team;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -52,6 +53,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             'reportingManager',
             'team',
             'baseTeam',
+            'shift',
         ]);
 
         EmployeeRepository::applyExportFilters($query, $this->filters);
@@ -100,6 +102,8 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             // re-uploading an exported file leaves this column ignored rather than
             // trying to set it directly.
             'Retirement Date',
+            // Last before the lookup column, so no earlier column letter (validation, formats) moves.
+            'Shift',
             // A repeat of column A at the far right, so a VLOOKUP by name, NIC or EPF No can return it
             // (VLOOKUP only looks rightwards). Ignored on re-import.
             'Employee No (for lookup)',
@@ -149,6 +153,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             $employee->religion,
             $employee->epf_no,
             $this->toExcelDate($employee->retirement_date ? \Carbon\Carbon::parse($employee->retirement_date) : null),
+            optional($employee->shift)->code,
             $employee->employee_no,
         ];
     }
@@ -233,6 +238,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
         $this->applyRangeList($sheet, 'AB', $lastRow, $ranges['team'], 'Team', 'Pick from the list, or leave blank.');
         $this->applyRangeList($sheet, 'AC', $lastRow, $ranges['team'], 'Base Team', 'Pick from the list, or leave blank.');
         $this->applyRangeList($sheet, 'AE', $lastRow, $ranges['factory'], 'Factory', 'Pick from the list — must match an existing factory exactly.');
+        $this->applyRangeList($sheet, 'AJ', $lastRow, $ranges['shift'], 'Shift', "Pick a shift code of the employee's factory, or leave blank.");
 
         foreach (self::DATE_COLUMNS as $column) {
             $this->applyDateValidation($sheet, $column, $lastRow);
@@ -258,6 +264,8 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             'E' => Team::where('is_active', true)->orderBy('name')->pluck('name'),
             'F' => Factory::where('is_active', true)->orderBy('name')->pluck('name'),
             'G' => Country::where('is_active', true)->orderBy('name')->pluck('name'),
+            // Codes repeat across factories (unique per factory only); the importer checks the factory.
+            'H' => Shift::where('is_active', true)->orderBy('code')->pluck('code')->unique()->values(),
         ];
 
         $lastRows = [];
@@ -280,6 +288,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             'team' => "Lists!\$E\$2:\$E\${$lastRows['E']}",
             'factory' => "Lists!\$F\$2:\$F\${$lastRows['F']}",
             'country' => "Lists!\$G\$2:\$G\${$lastRows['G']}",
+            'shift' => "Lists!\$H\$2:\$H\${$lastRows['H']}",
         ];
     }
 
