@@ -3,6 +3,7 @@
 namespace App\Http\Repositories;
 
 use App\Designation;
+use App\StyleTaAction;
 use App\TaTemplateAction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -39,6 +40,7 @@ class TaTemplateActionRepository
     if (empty($rec['sequence'])) {
       $rec['sequence'] = self::nextSequence($rec['phase']);
     }
+    $rec['is_critical'] = $rec['is_critical'] ?? false;
     try {
       $model = TaTemplateAction::create($rec);
     } catch (Exception $e) {
@@ -76,6 +78,9 @@ class TaTemplateActionRepository
     } catch (Exception $e) {
       throw new \App\Exceptions\GeneralException($e->getMessage());
     }
+    if ($model->wasChanged('is_critical')) {
+      self::propagateCritical($model);
+    }
 
     return $model->load('designation:id,name,code');
   }
@@ -84,6 +89,14 @@ class TaTemplateActionRepository
   {
     // style_ta_actions.ta_template_action_id is ON DELETE SET NULL, so styles keep their own copies.
     TaTemplateAction::destroy($recs);
+  }
+
+  /** Styles follow the standard list's critical mark unless someone set it on the style itself. */
+  private static function propagateCritical(TaTemplateAction $model): void
+  {
+    StyleTaAction::where('ta_template_action_id', $model->id)
+      ->where('is_critical_overridden', false)
+      ->update(['is_critical' => $model->is_critical]);
   }
 
   /**
@@ -222,18 +235,30 @@ class TaTemplateActionRepository
     if ($processTime !== '') {
       $rec['process_time'] = $processTime;
     }
-    $active = mb_strtolower(trim((string) ($row['is_active'] ?? '')));
-    if ($active !== '') {
-      if (in_array($active, ['yes', 'y', 'true', '1', 'active'], true)) {
-        $rec['is_active'] = true;
-      } elseif (in_array($active, ['no', 'n', 'false', '0', 'inactive'], true)) {
-        $rec['is_active'] = false;
-      } else {
-        throw new Exception("Active '{$row['is_active']}' must be Yes or No");
+    foreach (['is_active' => 'Active', 'is_critical' => 'Critical'] as $column => $label) {
+      $value = self::parseYesNo($row[$column] ?? null, $label);
+      if ($value !== null) {
+        $rec[$column] = $value;
       }
     }
 
     return $rec;
+  }
+
+  /** A sheet's Yes/No cell; null when blank, so the stored value is left untouched. */
+  public static function parseYesNo($cell, string $label): ?bool
+  {
+    $word = mb_strtolower(trim((string) ($cell ?? '')));
+    if ($word === '') {
+      return null;
+    }
+    if (in_array($word, ['yes', 'y', 'true', '1', 'active'], true)) {
+      return true;
+    }
+    if (in_array($word, ['no', 'n', 'false', '0', 'inactive'], true)) {
+      return false;
+    }
+    throw new Exception("{$label} '{$cell}' must be Yes or No");
   }
 
   private static function nextSequence(string $phase): int
@@ -253,6 +278,10 @@ class TaTemplateActionRepository
       if (array_key_exists($key, $rec) && $rec[$key] === '') {
         $rec[$key] = null;
       }
+    }
+    // The column is not nullable: "no value" means "leave it as it is".
+    if (array_key_exists('is_critical', $rec) && ($rec['is_critical'] === null || $rec['is_critical'] === '')) {
+      unset($rec['is_critical']);
     }
 
     return $rec;

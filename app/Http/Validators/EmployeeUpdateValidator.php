@@ -7,7 +7,7 @@ use Illuminate\Validation\Rule;
 
 class EmployeeUpdateValidator
 {
-  public static function getUpdateRules($keyIgnore, array $rec = [])
+  public static function getUpdateRules($keyIgnore, array $rec = [], $currentShiftId = null)
   {
     return array_merge([
       // employee_no is server-generated and immutable (see Employee::boot()) — not user input.
@@ -18,6 +18,8 @@ class EmployeeUpdateValidator
         'max:50',
         Rule::unique('employees')->where('factory_id', $rec['factory_id'] ?? null)->ignore($keyIgnore),
       ],
-    ], EmployeeCommonValidator::getCommonRules());
+    ], EmployeeCommonValidator::getCommonRules(), [
+      'shift_id' => EmployeeCommonValidator::shiftRule($rec['factory_id'] ?? null, $currentShiftId),
+    ]);
   }
 }

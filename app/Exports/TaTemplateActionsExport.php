@@ -24,7 +24,7 @@ class TaTemplateActionsExport implements FromCollection, WithHeadings, WithMappi
 
     public function headings(): array
     {
-        return ['Phase', 'Sequence', 'Action', 'Designation', 'Process Time', 'Active'];
+        return ['Phase', 'Sequence', 'Action', 'Designation', 'Process Time', 'Critical', 'Active'];
     }
 
     public function map($action): array
@@ -35,6 +35,7 @@ class TaTemplateActionsExport implements FromCollection, WithHeadings, WithMappi
             $action->name,
             optional($action->designation)->name,
             $action->process_time,
+            $action->is_critical ? 'Yes' : 'No',
             $action->is_active ? 'Yes' : 'No',
         ];
     }

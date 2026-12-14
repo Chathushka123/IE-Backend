@@ -371,7 +371,7 @@ class TimeStudyReportsTest extends RepositoryTestCase
 
     private function planInput(array $c, array $extra = []): array
     {
-        return $extra + ['name' => 'Plan '.uniqid(), 'factory_id' => $c['factory'], 'template_id' => $c['templateId'], 'time_study_type' => 'interview_training', 'pairs' => []];
+        return $extra + ['name' => 'Plan '.uniqid(), 'factory_id' => $c['factory'], 'template_id' => $c['templateId'], 'time_study_type' => 'tc_operation', 'pairs' => []];
     }
 
     private function pair(array $c, int $operation, int $employee): array
@@ -402,7 +402,7 @@ class TimeStudyReportsTest extends RepositoryTestCase
         $laps = $this->laps(8, $lapMs);
 
         return TimeStudyRepository::createRec([
-            'factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training', 'operation_id' => $c['operations'][$operation],
+            'factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation', 'operation_id' => $c['operations'][$operation],
             'employee_id' => $c['employees'][$employee], 'template_version_id' => $c['versionId'], 'time_study_plan_item_id' => $itemId, 'total_down_time_ms' => 0,
             'total_hold_ms' => 0, 'total_cycle_ms' => array_sum(array_column($laps, 'duration_ms')), 'laps' => $laps,
         ]);
@@ -417,7 +417,7 @@ class TimeStudyReportsTest extends RepositoryTestCase
             $operations[] = ['operation_id' => $c['operations'][$i], 'template_version_id' => $c['versionId'], 'total_down_time_ms' => 0, 'total_hold_ms' => 0, 'total_cycle_ms' => array_sum(array_column($laps, 'duration_ms')), 'laps' => $laps];
         }
 
-        return ['factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training', 'employee_id' => $c['employees'][0], 'operations' => $operations];
+        return ['factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation', 'employee_id' => $c['employees'][0], 'operations' => $operations];
     }
 
     /** A factory, two operations (SMV 0.5), two operators and a published template. Options: layout, approval. */
@@ -428,7 +428,7 @@ class TimeStudyReportsTest extends RepositoryTestCase
         $baseCategoryId = DB::table('base_operation_categories')->insertGetId(['name' => 'Cat '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
 

@@ -106,7 +106,7 @@ class ImportedEfficiencyRepository
   public static function update($id, array $input): array
   {
     $row = self::imported()->lockForUpdate()->findOrFail($id);
-    $data = self::validate($input, ImportedEfficiencyValidator::updateRules(self::today()));
+    $data = self::validate($input, ImportedEfficiencyValidator::updateRules(self::today(), $row->time_study_type));
 
     if (!$row->updated_at->eq(Carbon::parse($data['updated_at']))) {
       throw new ConcurrencyCheckFailedException('TimeStudy');

@@ -18,6 +18,8 @@ class EmployeeCreateValidator
         'max:50',
         Rule::unique('employees')->where('factory_id', $rec['factory_id'] ?? null),
       ],
-    ], EmployeeCommonValidator::getCommonRules());
+    ], EmployeeCommonValidator::getCommonRules(), [
+      'shift_id' => EmployeeCommonValidator::shiftRule($rec['factory_id'] ?? null),
+    ]);
   }
 }

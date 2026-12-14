@@ -24,8 +24,14 @@ class BaseSkill extends Model
     protected $fillable = [
         'name',
         'code',
+        'base_skill_category_id',
         'is_active',
     ];
+
+    public function category()
+    {
+        return $this->belongsTo(BaseSkillCategory::class, 'base_skill_category_id');
+    }
 
     public function operations()
     {

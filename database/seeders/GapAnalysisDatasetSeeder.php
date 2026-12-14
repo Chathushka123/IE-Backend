@@ -204,15 +204,20 @@ class GapAnalysisDatasetSeeder extends Seeder
         $productFamilyId = DB::table('product_families')->insertGetId([
             'name' => 'Gap Demo Family',
             'code' => 'GAP-PF',
-            'product_group_id' => $productGroupId,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
+        DB::table('product_group_families')->insert([
+            'product_group_id' => $productGroupId,
+            'product_family_id' => $productFamilyId,
+        ]);
+
         $productCategoryId = DB::table('product_categories')->insertGetId([
             'name' => 'Gap Demo T-Shirts',
             'code' => 'GAP-PC',
+            'product_group_id' => $productGroupId,
             'product_family_id' => $productFamilyId,
             'is_active' => true,
             'created_at' => now(),
@@ -541,7 +546,7 @@ class GapAnalysisDatasetSeeder extends Seeder
                 $rows[] = [
                     'factory_id' => $factoryId,
                     'study_date' => '2026-01-15',
-                    'time_study_type' => 'production_floor',
+                    'time_study_type' => 'time_study',
                     'operation_id' => $operationIds[$opCode],
                     'employee_id' => $employeeIds[$employeeNo],
                     'efficiency_pct' => $efficiency,

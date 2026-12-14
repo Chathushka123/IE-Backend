@@ -7,6 +7,7 @@ use App\Http\Repositories\TimeStudyRepository;
 use App\TimeStudyTemplate;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ProductFamilies;
+use Tests\Support\Teams;
 
 class TimeStudyRepositoryTest extends RepositoryTestCase
 {
@@ -92,6 +93,46 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
     }
 
     // ---------------------------------------------------------------
+    // createRec() — team
+    // ---------------------------------------------------------------
+
+    public function testRecordsTheChosenTeam()
+    {
+        $this->actingAsTestUser();
+        $rec = $this->buildRec([$this->lap(1, 6000)]);
+        $rec['team_id'] = Teams::inFactory($rec['factory_id']);
+        DB::table('employees')->where('id', $rec['employee_id'])->update(['team_id' => Teams::inFactory($rec['factory_id'])]);
+
+        $study = TimeStudyRepository::createRec($rec);
+
+        $this->assertDatabaseHas('time_studies', ['id' => $study->id, 'team_id' => $rec['team_id']]);
+    }
+
+    public function testFallsBackToTheOperatorsTeam()
+    {
+        $this->actingAsTestUser();
+        $rec = $this->buildRec([$this->lap(1, 6000)]);
+        $teamId = Teams::inFactory($rec['factory_id']);
+        DB::table('employees')->where('id', $rec['employee_id'])->update(['team_id' => $teamId]);
+
+        $study = TimeStudyRepository::createRec($rec);
+
+        $this->assertDatabaseHas('time_studies', ['id' => $study->id, 'team_id' => $teamId]);
+    }
+
+    public function testRejectsATeamFromAnotherFactory()
+    {
+        $this->actingAsTestUser();
+        $rec = $this->buildRec([$this->lap(1, 6000)]);
+        $rec['team_id'] = Teams::inFactory($this->makeFactory());
+
+        $this->expectException(GeneralException::class);
+        $this->expectExceptionMessage('does not belong to this factory');
+
+        TimeStudyRepository::createRec($rec);
+    }
+
+    // ---------------------------------------------------------------
     // createRec() — style requirement by type
     // ---------------------------------------------------------------
 
@@ -99,12 +140,66 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $rec = $this->buildRec([$this->lap(1, 6000)]);
-        $rec['time_study_type'] = 'production_floor';
+        $rec['time_study_type'] = 'time_study';
 
         $this->expectException(GeneralException::class);
         $this->expectExceptionMessage('style');
 
         TimeStudyRepository::createRec($rec);
+    }
+
+    /** @dataProvider typeRules */
+    public function testEachTypeAppliesItsStyleAndSkillMatrixRules(string $type, bool $needsStyle, bool $counts)
+    {
+        $this->actingAsTestUser();
+        $rec = ['time_study_type' => $type] + $this->buildRec($this->steadyLaps(4));
+
+        if ($needsStyle) {
+            try {
+                TimeStudyRepository::createRec($rec);
+                $this->fail('A style should be required.');
+            } catch (GeneralException $e) {
+                $this->assertStringContainsString('style', $e->getMessage());
+            }
+            $rec['style_id'] = $this->makeStyleWithOverride($rec['operation_id'], 0.1);
+        }
+        $study = TimeStudyRepository::createRec($rec);
+
+        $this->assertSame($counts, (bool) $study->fresh()->counts_in_matrix);
+    }
+
+    public static function typeRules(): array
+    {
+        return [
+            'TC interview' => ['tc_interview', false, false],
+            'TC operation' => ['tc_operation', false, false],
+            'TC transfer' => ['tc_transfer', false, false],
+            'time study' => ['time_study', true, true],
+            'production study' => ['production_study', true, false],
+            'yamazumi study' => ['yamazumi_study', true, false],
+            'QCO capacity study' => ['qco_capacity_study', true, false],
+            'skill dev capacity study' => ['skill_dev_capacity_study', true, true],
+        ];
+    }
+
+    public function testATemplateThatDoesNotCountStillWinsOverATypeThatDoes()
+    {
+        $this->actingAsTestUser();
+        $versionId = $this->makeTemplateVersion($this->definition(['counts_in_matrix' => false]));
+
+        $study = TimeStudyRepository::createRec($this->asTimeStudy($this->buildRec($this->steadyLaps(4))) + ['template_version_id' => $versionId]);
+
+        $this->assertFalse((bool) $study->fresh()->counts_in_matrix);
+    }
+
+    public function testRejectsARetiredTypeForANewStudy()
+    {
+        $this->actingAsTestUser();
+
+        $this->expectException(GeneralException::class);
+        $this->expectExceptionMessage('no longer used');
+
+        TimeStudyRepository::createRec(['time_study_type' => 'interview_training'] + $this->buildRec($this->steadyLaps(4)));
     }
 
     public function testAllowsInterviewAndTrainingStudiesWithoutAStyle()
@@ -250,7 +345,7 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
 
-        $study = DB::table('time_studies')->where('id', TimeStudyRepository::createRec($this->buildRec($this->steadyLaps(4)))->id)->first();
+        $study = DB::table('time_studies')->where('id', TimeStudyRepository::createRec($this->asTimeStudy($this->buildRec($this->steadyLaps(4))))->id)->first();
 
         $this->assertEquals(TimeStudyTemplate::legacyVersion()->id, $study->template_version_id);
         $this->assertEquals(0, $study->template_overridden);
@@ -273,7 +368,7 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
     public function testIgnoresClientSuppliedStatusMatrixFlagAndQuality()
     {
         $this->actingAsTestUser();
-        $rec = array_merge($this->buildRec($this->steadyLaps(4)), [
+        $rec = array_merge($this->asTimeStudy($this->buildRec($this->steadyLaps(4))), [
             'status' => 'rejected',
             'counts_in_matrix' => false,
             'quality_score' => 1,
@@ -443,6 +538,12 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
         ];
     }
 
+    /** A time study is of a live order, so it names a style, and it is the kind that feeds the skill matrix. */
+    private function asTimeStudy(array $rec): array
+    {
+        return ['time_study_type' => 'time_study', 'style_id' => $this->makeStyleWithOverride($rec['operation_id'], 0.1)] + $rec;
+    }
+
     private function buildRec(array $laps): array
     {
         $factoryId = $this->makeFactory();
@@ -450,7 +551,7 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
         return [
             'factory_id' => $factoryId,
             'study_date' => '2026-10-10',
-            'time_study_type' => 'interview_training',
+            'time_study_type' => 'tc_operation',
             'operation_id' => $this->makeOperation(),
             'employee_id' => $this->makeEmployee($factoryId),
             'smv' => 0.1,
@@ -534,7 +635,7 @@ class TimeStudyRepositoryTest extends RepositoryTestCase
         $productCategoryId = DB::table('product_categories')->insertGetId([
             'name' => 'T-Shirts '.$unique,
             'code' => 'TS'.$unique,
-            'product_family_id' => ProductFamilies::forGroup($productGroupId),
+            ...ProductFamilies::placement($productGroupId),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

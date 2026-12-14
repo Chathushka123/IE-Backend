@@ -24,9 +24,15 @@ class ProductCategory extends Model
     protected $fillable = [
         'name',
         'code',
+        'product_group_id',
         'product_family_id',
         'is_active',
     ];
+
+    public function productGroup()
+    {
+        return $this->belongsTo(ProductGroup::class, 'product_group_id');
+    }
 
     public function productFamily()
     {

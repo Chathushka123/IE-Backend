@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use Tests\TestCase;
 use Tests\Support\ProductFamilies;
+use Tests\Support\Teams;
 
 class TimeStudyCycleApiTest extends TestCase
 {
@@ -26,7 +27,7 @@ class TimeStudyCycleApiTest extends TestCase
         $baseCategoryId = DB::table('base_operation_categories')->insertGetId(['name' => 'Cat '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
         $operations = [];
@@ -59,7 +60,7 @@ class TimeStudyCycleApiTest extends TestCase
     private function body(array $s, int $laps = 8): array
     {
         return [
-            'factory_id' => $s['factoryId'], 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training', 'employee_id' => $s['employee'],
+            'factory_id' => $s['factoryId'], 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation', 'employee_id' => $s['employee'],
             'operations' => array_map(fn ($id) => ['operation_id' => $id, 'total_down_time_ms' => 0, 'total_hold_ms' => 0, 'total_cycle_ms' => 250000, 'laps' => $this->laps($laps)], $s['operations']),
         ];
     }
@@ -78,6 +79,16 @@ class TimeStudyCycleApiTest extends TestCase
         $this->assertCount(2, $response->json('data.studies'));
         $groupId = $response->json('data.cycle_group_id');
         $this->assertSame(2, DB::table('time_studies')->where('cycle_group_id', $groupId)->count());
+    }
+
+    public function testEveryStudyOfACycleCarriesTheTeam()
+    {
+        $s = $this->setupFor();
+        $teamId = Teams::inFactory($s['factoryId']);
+
+        $this->postJson('/api/v1/timeStudies/cycle', $this->body($s) + ['team_id' => $teamId], $s['headers'])->assertOk();
+
+        $this->assertSame(2, DB::table('time_studies')->where('team_id', $teamId)->count());
     }
 
     public function testAnOperationThatCannotBeSavedRefusesTheWholeCycleWithAReadableReason()

@@ -69,6 +69,7 @@ class Employee extends Model
         'reporting_manager_id',
         'team_id',
         'base_team_id',
+        'shift_id',
         'employee_status',
     ];
 
@@ -141,5 +142,10 @@ class Employee extends Model
     public function baseTeam()
     {
         return $this->belongsTo(Team::class, 'base_team_id');
+    }
+
+    public function shift()
+    {
+        return $this->belongsTo(Shift::class);
     }
 }

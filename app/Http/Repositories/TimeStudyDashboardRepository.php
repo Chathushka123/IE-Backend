@@ -2,6 +2,7 @@
 
 namespace App\Http\Repositories;
 
+use App\Support\TimeStudy\StudyTypes;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Support\FactoryContext;
@@ -137,7 +138,7 @@ class TimeStudyDashboardRepository
 
         return $rows->map(function ($row) {
             return [
-                'label' => $row->label === 'interview_training' ? 'Interview & Training' : 'Production Floor',
+                'label' => StudyTypes::label($row->label),
                 'count' => (int) $row->count,
             ];
         })->toArray();

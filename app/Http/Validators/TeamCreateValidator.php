@@ -10,7 +10,12 @@ class TeamCreateValidator
   public static function getCreateRules(array $rec = [])
   {
     return array_merge(TeamCommonValidator::getCommonRules(), [
-      'name' => 'required|string|max:255|unique:teams,name',
+      'name' => [
+        'required',
+        'string',
+        'max:255',
+        Rule::unique('teams')->where('factory_id', $rec['factory_id'] ?? null),
+      ],
       'code' => [
         'required',
         'string',

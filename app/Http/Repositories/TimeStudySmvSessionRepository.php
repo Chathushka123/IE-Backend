@@ -6,6 +6,7 @@ use App\Exceptions\GeneralException;
 use App\Support\TimeStudy\SmvResolver;
 use App\Support\TimeStudy\SmvSession;
 use App\Support\TimeStudy\StudyEvaluator;
+use App\Support\TimeStudy\StudyTypes;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -97,6 +98,7 @@ class TimeStudySmvSessionRepository
                     'operation_id' => $rec['operation_id'],
                     'style_id' => $rec['style_id'] ?? null,
                     'employee_id' => $run['employee_id'],
+                    'team_id' => TimeStudyRepository::resolveTeamId($run['team_id'] ?? null, (int) $run['employee_id'], $rec['factory_id'] ?? null),
                     'conducted_by_id' => $rec['conducted_by_id'] ?? Auth::id(),
                     'product_category_id' => $operation->product_category_id,
                     'machine_type_id' => $operation->machine_type_id,
@@ -137,9 +139,9 @@ class TimeStudySmvSessionRepository
         $validator = Validator::make($rec, [
             'factory_id' => 'nullable|integer|exists:factories,id',
             'study_date' => 'required|date',
-            'time_study_type' => 'required|in:interview_training,production_floor',
+            'time_study_type' => 'required|in:' . implode(',', StudyTypes::forSmv()),
             'operation_id' => 'required|integer|exists:operations,id',
-            'style_id' => 'nullable|required_if:time_study_type,production_floor|integer|exists:styles,id',
+            'style_id' => 'nullable|required_if:time_study_type,' . implode(',', StudyTypes::requiringStyle()) . '|integer|exists:styles,id',
             'conducted_by_id' => 'nullable|integer|exists:users,id',
             'template_version_id' => 'required|integer|exists:time_study_template_versions,id',
             'template_overridden' => 'nullable|boolean',
@@ -147,6 +149,7 @@ class TimeStudySmvSessionRepository
 
             'runs' => 'required|array|min:1|max:' . self::MAX_RUNS,
             'runs.*.employee_id' => 'required|integer|exists:employees,id',
+            'runs.*.team_id' => 'nullable|integer|exists:teams,id',
             'runs.*.rating_pct' => 'nullable|numeric|min:1|max:300',
             'runs.*.total_down_time_ms' => 'required|integer|min:0',
             'runs.*.total_hold_ms' => 'required|integer|min:0',

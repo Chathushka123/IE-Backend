@@ -42,6 +42,7 @@ class EmployeeWithParentsResource extends JsonResource
             'reporting_manager_id' => $this->reporting_manager_id,
             'team_id' => $this->team_id,
             'base_team_id' => $this->base_team_id,
+            'shift_id' => $this->shift_id,
             'employee_status' => $this->employee_status,
             'created_by_id' => $this->created_by_id,
             'updated_by_id' => $this->updated_by_id,
@@ -55,6 +56,7 @@ class EmployeeWithParentsResource extends JsonResource
             'reportingManager' => $this->whenLoaded('reportingManager'),
             'team' => $this->whenLoaded('team'),
             'baseTeam' => $this->whenLoaded('baseTeam'),
+            'shift' => $this->whenLoaded('shift'),
         ];
     }
 }

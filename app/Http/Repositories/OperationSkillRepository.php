@@ -2,6 +2,8 @@
 
 namespace App\Http\Repositories;
 
+use App\BaseOperationSkill;
+use App\Operation;
 use App\OperationSkill;
 use Illuminate\Support\Facades\Validator;
 use Exception;
@@ -26,6 +28,28 @@ class OperationSkillRepository
       throw new \App\Exceptions\GeneralException($e->getMessage());
     }
     return $model;
+  }
+
+  /**
+   * Gives an operation the default skills of its base operation, skipping inactive ones.
+   * A skill the operation already has a row for is left alone, so one that was removed stays removed.
+   * Call inside a transaction.
+   *
+   * @return int number of skills added
+   */
+  public static function copyFromBaseOperation(Operation $operation): int
+  {
+    $skillIds = BaseOperationSkill::where('base_operation_id', $operation->base_operation_id)
+      ->where('is_active', true)
+      ->whereHas('baseSkill', fn ($query) => $query->where('is_active', true))
+      ->whereNotIn('base_skill_id', OperationSkill::where('operation_id', $operation->id)->select('base_skill_id'))
+      ->pluck('base_skill_id');
+
+    foreach ($skillIds as $skillId) {
+      OperationSkill::create(['operation_id' => $operation->id, 'base_skill_id' => $skillId, 'is_active' => true]);
+    }
+
+    return $skillIds->count();
   }
 
   public static function updateRec($model_id, array $rec)

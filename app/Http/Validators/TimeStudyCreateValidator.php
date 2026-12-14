@@ -2,6 +2,8 @@
 
 namespace App\Http\Validators;
 
+use App\Support\TimeStudy\StudyTypes;
+
 class TimeStudyCreateValidator
 {
   public static function getCreateRules()
@@ -9,10 +11,12 @@ class TimeStudyCreateValidator
     return [
       'factory_id' => 'nullable|integer|exists:factories,id',
       'study_date' => 'required|date',
-      'time_study_type' => 'required|in:interview_training,production_floor',
+      // A retired type passes here; TimeStudyRepository allows it only for a plan that already uses it.
+      'time_study_type' => 'required|in:' . implode(',', StudyTypes::values()),
       'operation_id' => 'required|integer|exists:operations,id',
-      'style_id' => 'nullable|required_if:time_study_type,production_floor|integer|exists:styles,id',
+      'style_id' => 'nullable|required_if:time_study_type,' . implode(',', StudyTypes::requiringStyle()) . '|integer|exists:styles,id',
       'employee_id' => 'required|integer|exists:employees,id',
+      'team_id' => 'nullable|integer|exists:teams,id',
       'conducted_by_id' => 'nullable|integer|exists:users,id',
       'product_category_id' => 'nullable|integer|exists:product_categories,id',
       'machine_type_id' => 'nullable|integer|exists:machine_types,id',

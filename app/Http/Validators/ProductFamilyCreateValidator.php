@@ -11,6 +11,7 @@ class ProductFamilyCreateValidator
     return array_merge(ProductFamilyCommonValidator::getCommonRules(), [
       'name' => 'required|string|max:255|unique:product_families,name',
       'code' => 'required|string|max:50|unique:product_families,code',
+      'product_group_ids' => 'required|array|min:1',
     ]);
   }
 }

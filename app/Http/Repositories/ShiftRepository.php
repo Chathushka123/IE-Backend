@@ -58,6 +58,9 @@ class ShiftRepository
     if ($shift->dailyMappings()->exists()) {
       throw new GeneralException('This shift is mapped to one or more dates, so it cannot be deleted. Make it inactive instead.');
     }
+    if ($shift->employees()->exists()) {
+      throw new GeneralException('Employees are assigned to this shift, so it cannot be deleted. Move them to another shift, or make this one inactive.');
+    }
     // Its details go with it (cascading foreign key).
     $shift->delete();
   }

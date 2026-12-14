@@ -94,7 +94,7 @@ class GapAnalysisRepositoryTest extends RepositoryTestCase
             'name' => 'Knits '.$unique, 'code' => 'KN'.$unique, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $productCategoryId = DB::table('product_categories')->insertGetId([
-            'name' => 'T-Shirts '.$unique, 'code' => 'TS'.$unique, 'product_family_id' => ProductFamilies::forGroup($productGroupId),
+            'name' => 'T-Shirts '.$unique, 'code' => 'TS'.$unique, ...ProductFamilies::placement($productGroupId),
             'created_at' => now(), 'updated_at' => now(),
         ]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId([

@@ -217,7 +217,7 @@ class TimeStudyReviewRepositoryTest extends RepositoryTestCase
         return DB::table('time_studies')->insertGetId($overrides + [
             'factory_id' => $factoryId,
             'study_date' => '2026-10-20',
-            'time_study_type' => 'interview_training',
+            'time_study_type' => 'tc_operation',
             'operation_id' => $operationId ?? $this->makeOperation(),
             'employee_id' => $employeeId ?? $this->makeEmployee($factoryId),
             'status' => 'needs_review',
@@ -253,7 +253,7 @@ class TimeStudyReviewRepositoryTest extends RepositoryTestCase
         $baseOperationId = DB::table('base_operations')->insertGetId(['name' => 'Op '.$unique, 'code' => 'BO'.$unique, 'base_operation_category_id' => $baseCategoryId, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
 

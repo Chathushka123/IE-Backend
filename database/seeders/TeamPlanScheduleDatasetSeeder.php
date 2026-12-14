@@ -181,15 +181,20 @@ class TeamPlanScheduleDatasetSeeder extends Seeder
         $productFamilyId = DB::table('product_families')->insertGetId([
             'name' => 'Schedule Demo Family',
             'code' => 'SCHED-PF',
-            'product_group_id' => $productGroupId,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
+        DB::table('product_group_families')->insert([
+            'product_group_id' => $productGroupId,
+            'product_family_id' => $productFamilyId,
+        ]);
+
         $productCategoryId = DB::table('product_categories')->insertGetId([
             'name' => 'Schedule Demo Category',
             'code' => 'SCHED-PC',
+            'product_group_id' => $productGroupId,
             'product_family_id' => $productFamilyId,
             'is_active' => true,
             'created_at' => now(),

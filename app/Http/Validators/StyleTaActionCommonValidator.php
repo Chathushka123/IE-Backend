@@ -16,6 +16,7 @@ class StyleTaActionCommonValidator
       'designation_id' => 'nullable|integer|exists:designations,id',
       'employee_id' => 'nullable|integer|exists:employees,id',
       'process_time' => 'nullable|string|max:100',
+      'is_critical' => 'nullable|boolean',
       'planned_date' => 'nullable|date',
       'actual_date' => 'nullable|date',
       'remarks' => 'nullable|string|max:500',

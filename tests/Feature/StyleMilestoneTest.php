@@ -107,7 +107,7 @@ class StyleMilestoneTest extends TestCase
         $categoryId = DB::table('product_categories')->insertGetId([
             'name' => 'T-Shirts'.$unique,
             'code' => 'TS'.$unique,
-            'product_family_id' => ProductFamilies::forGroup($groupId),
+            ...ProductFamilies::placement($groupId),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

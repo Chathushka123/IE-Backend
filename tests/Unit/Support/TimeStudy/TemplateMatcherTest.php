@@ -97,6 +97,32 @@ class TemplateMatcherTest extends TestCase
         $this->assertFalse(TemplateMatcher::matches([$this->cond('study_type', 2)], ['study_type' => null] + self::OPERATION));
     }
 
+    public function testAStudySatisfiesBothItsTypeAndItsCategory(): void
+    {
+        $yamazumi = ['study_type' => [9, 2]] + self::OPERATION;
+
+        $this->assertTrue(TemplateMatcher::matches([$this->cond('study_type', 2)], $yamazumi));
+        $this->assertTrue(TemplateMatcher::matches([$this->cond('study_type', 9)], $yamazumi));
+        $this->assertFalse(TemplateMatcher::matches([$this->cond('study_type', 7)], $yamazumi));
+        $this->assertFalse(TemplateMatcher::matches([$this->cond('study_type', 2)], ['study_type' => []] + self::OPERATION));
+    }
+
+    public function testATemplateForOneTypeBeatsANewerOneForItsWholeCategory(): void
+    {
+        $type = ['id' => 1, 'published_at' => '2026-01-01 10:00:00', 'conditions' => [$this->cond('study_type', 9)]];
+        $category = ['id' => 2, 'published_at' => '2026-03-01 10:00:00', 'conditions' => [$this->cond('study_type', 2)]];
+
+        $this->assertSame([1, 2], array_column(TemplateMatcher::rank([$category, $type]), 'id'));
+    }
+
+    public function testANarrowerFieldStillBeatsNamingAType(): void
+    {
+        $type = ['id' => 1, 'published_at' => '2026-03-01 10:00:00', 'conditions' => [$this->cond('study_type', 9)]];
+        $machine = ['id' => 2, 'published_at' => '2026-01-01 10:00:00', 'conditions' => [$this->cond('machine_type', 1)]];
+
+        $this->assertSame([2, 1], array_column(TemplateMatcher::rank([$type, $machine]), 'id'));
+    }
+
     public function testEqualSpecificityGoesToTheMostRecentlyPublished(): void
     {
         $old = ['id' => 1, 'published_at' => '2026-01-01 10:00:00', 'conditions' => [$this->cond('machine_type', 1)]];

@@ -20,7 +20,8 @@ class OperationsExport implements FromCollection, WithHeadings, WithMapping, Sho
         // would throw at query time. Fixed here to 'baseOperation.category', matching the
         // renamed relation names (Operation::baseOperation() -> BaseOperation::category()).
         return Operation::with([
-            'productCategory.productFamily.productGroup',
+            'productCategory.productFamily',
+            'productCategory.productGroup',
             'baseOperation.category',
             'machineType.category',
             'grade',
@@ -57,7 +58,7 @@ class OperationsExport implements FromCollection, WithHeadings, WithMapping, Sho
     public function map($grading): array
     {
         return [
-            optional(optional(optional($grading->productCategory)->productFamily)->productGroup)->name,
+            optional(optional($grading->productCategory)->productGroup)->name,
             optional(optional($grading->productCategory)->productFamily)->name,
             optional($grading->productCategory)->name,
             optional(optional($grading->baseOperation)->category)->name,

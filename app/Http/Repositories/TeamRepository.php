@@ -11,11 +11,18 @@ use App\Http\Validators\TeamUpdateValidator;
 
 class TeamRepository
 {
+  /** Say which rule was broken: uniqueness is per factory, which "already been taken" doesn't tell you. */
+  private const MESSAGES = [
+    'name.unique' => 'This factory already has a team with this name.',
+    'code.unique' => 'This factory already has a team with this code.',
+  ];
+
   public static function createRec(array $rec)
   {
     $validator = Validator::make(
       $rec,
-      TeamCreateValidator::getCreateRules($rec)
+      TeamCreateValidator::getCreateRules($rec),
+      self::MESSAGES
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);
@@ -40,7 +47,8 @@ class TeamRepository
     Utilities::hydrate($model, $rec);
     $validator = Validator::make(
       $rec,
-      TeamUpdateValidator::getUpdateRules($model_id, $rec)
+      TeamUpdateValidator::getUpdateRules($model_id, $rec),
+      self::MESSAGES
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);

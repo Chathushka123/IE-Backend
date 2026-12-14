@@ -43,6 +43,7 @@ class OperationRepository
     }
     try {
       $model = Operation::create($rec);
+      OperationSkillRepository::copyFromBaseOperation($model);
     } catch (Exception $e) {
       throw new \App\Exceptions\GeneralException($e->getMessage());
     }

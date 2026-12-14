@@ -88,7 +88,7 @@ class ImportedEfficiencyApiTest extends TestCase
         $baseOperationId = $this->row('base_operations', ['name' => 'Base '.$u, 'code' => 'BO'.$u, 'base_operation_category_id' => $baseCategoryId]);
         $gradeId = $this->row('operation_grades', ['name' => 'Grade '.$u, 'code' => 'OG'.$u]);
         $groupId = $this->row('product_groups', ['name' => 'Group '.$u, 'code' => 'PG'.$u]);
-        $categoryId = $this->row('product_categories', ['name' => 'Category '.$u, 'code' => 'PC'.$u, 'product_family_id' => ProductFamilies::forGroup($groupId)]);
+        $categoryId = $this->row('product_categories', ['name' => 'Category '.$u, 'code' => 'PC'.$u, ...ProductFamilies::placement($groupId)]);
         $machineCategoryId = $this->row('machine_categories', ['name' => 'MC '.$u]);
         $machineId = $this->row('machine_types', ['name' => 'Machine '.$u, 'code' => 'MT'.$u, 'machine_category_id' => $machineCategoryId]);
         $id = $this->row('operations', [
@@ -102,7 +102,7 @@ class ImportedEfficiencyApiTest extends TestCase
     private function recordedStudy(array $employee, array $operation, float $efficiency, array $overrides = []): int
     {
         return $this->row('time_studies', array_merge([
-            'factory_id' => $this->factoryId, 'study_date' => '2026-02-01', 'time_study_type' => 'production_floor',
+            'factory_id' => $this->factoryId, 'study_date' => '2026-02-01', 'time_study_type' => 'time_study',
             'operation_id' => $operation['id'], 'employee_id' => $employee['id'], 'efficiency_pct' => $efficiency,
         ], $overrides));
     }
@@ -118,7 +118,7 @@ class ImportedEfficiencyApiTest extends TestCase
     private function upload(array $rows, string $action = 'import', ?array $headers = null)
     {
         return $this->postJson(self::BASE.'/'.$action, [
-            'file_name' => 'eff.xlsx', 'time_study_type' => 'production_floor', 'rows' => $rows,
+            'file_name' => 'eff.xlsx', 'time_study_type' => 'time_study', 'rows' => $rows,
         ], $headers ?? $this->headers);
     }
 
@@ -126,7 +126,7 @@ class ImportedEfficiencyApiTest extends TestCase
     {
         return array_merge([
             'employee_id' => $employee['id'], 'operation_id' => $operation['id'], 'efficiency_pct' => 70,
-            'study_date' => '2026-01-10', 'time_study_type' => 'production_floor',
+            'study_date' => '2026-01-10', 'time_study_type' => 'time_study',
         ], $overrides);
     }
 
@@ -334,6 +334,18 @@ class ImportedEfficiencyApiTest extends TestCase
         $this->postJson(self::BASE.'/import', ['time_study_type' => 'other', 'rows' => [['x' => 1]]], $this->headers)->assertStatus(400);
     }
 
+    public function testOnlyTypesThatCountInTheSkillMatrixCanBeImported()
+    {
+        $rows = [$this->sheetRow($this->employee(), $this->operation())];
+
+        foreach (['tc_operation', 'yamazumi_study', 'interview_training'] as $type) {
+            $this->postJson(self::BASE.'/import', ['time_study_type' => $type, 'rows' => $rows], $this->headers)->assertStatus(400);
+        }
+        $this->assertSame(0, DB::table('time_studies')->count());
+        $this->postJson(self::BASE.'/import', ['time_study_type' => 'skill_dev_capacity_study', 'rows' => $rows], $this->headers)
+            ->assertOk()->assertJsonPath('data.created', 1);
+    }
+
     // ---------------------------------------------------------------
     // Undo
     // ---------------------------------------------------------------
@@ -374,7 +386,7 @@ class ImportedEfficiencyApiTest extends TestCase
         $employee = $this->employee();
         $operation = $this->operation();
         $batchId = $this->row('time_study_import_batches', [
-            'time_study_type' => 'production_floor', 'factory_ids' => json_encode([$this->factoryId]),
+            'time_study_type' => 'time_study', 'factory_ids' => json_encode([$this->factoryId]),
             'imported_by_id' => DB::table('users')->value('id'),
         ]);
         $this->recordedStudy($employee, $operation, 70, ['source' => 'imported', 'import_batch_id' => $batchId]);

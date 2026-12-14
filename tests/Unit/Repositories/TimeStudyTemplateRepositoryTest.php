@@ -405,10 +405,10 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
         $this->actingAsTestUser();
         $m = $this->makeMasters();
         // A category in a different family (of the same group) must not be matched.
-        $otherCategory = DB::table('product_categories')->insertGetId(['name' => 'Other '.$m['unique'], 'code' => 'OC'.$m['unique'], 'product_family_id' => ProductFamilies::forGroup($m['group']), 'created_at' => now(), 'updated_at' => now()]);
+        $otherCategory = DB::table('product_categories')->insertGetId(['name' => 'Other '.$m['unique'], 'code' => 'OC'.$m['unique'], ...ProductFamilies::placement($m['group']), 'created_at' => now(), 'updated_at' => now()]);
         $other = $this->makeOperation($m['baseOperation'], $otherCategory, $m['machine']);
         // A second category in the SAME family is matched too.
-        $sameFamilyCategory = DB::table('product_categories')->insertGetId(['name' => 'Same '.$m['unique'], 'code' => 'SC'.$m['unique'], 'product_family_id' => $m['family'], 'created_at' => now(), 'updated_at' => now()]);
+        $sameFamilyCategory = DB::table('product_categories')->insertGetId(['name' => 'Same '.$m['unique'], 'code' => 'SC'.$m['unique'], 'product_group_id' => $m['group'], 'product_family_id' => $m['family'], 'created_at' => now(), 'updated_at' => now()]);
         $sibling = $this->makeOperation($m['baseOperation'], $sameFamilyCategory, $m['machine']);
 
         $template = Repo::create(['name' => 'Family scoped', 'purpose' => 'perf', 'conditions' => [['field' => 'product_family', 'ref_id' => $m['family']]]]);
@@ -548,8 +548,8 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
         $this->publishedTemplate('Any study');
         $this->publishedTemplate('Floor only', [['field' => 'study_type', 'ref_id' => 2]]);
 
-        $this->assertSame('Floor only', Repo::resolve($m['operation'], 'perf', 'production_floor')['chosen']['name']);
-        $this->assertSame('Any study', Repo::resolve($m['operation'], 'perf', 'interview_training')['chosen']['name']);
+        $this->assertSame('Floor only', Repo::resolve($m['operation'], 'perf', 'time_study')['chosen']['name']);
+        $this->assertSame('Any study', Repo::resolve($m['operation'], 'perf', 'tc_operation')['chosen']['name']);
         $this->assertSame('Any study', Repo::resolve($m['operation'], 'perf')['chosen']['name']);
     }
 
@@ -590,7 +590,7 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
 
         $this->assertSame([$m['operation']], $start['operation_ids']);
         $this->assertNotContains($other, $start['operation_ids']);
-        $this->assertSame(['production_floor'], $start['study_types']);
+        $this->assertSame(['time_study', 'production_study', 'yamazumi_study'], $start['study_types']);
         $this->assertSame('Lockstitch floor', $start['name']);
         $this->assertSame('warn', $start['definition']['rules']['min_laps']['severity']);
     }
@@ -622,7 +622,7 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
         $this->assertNull(Repo::startFrom($id)['style_ids']);
     }
 
-    public function testStartFromATemplateWithNoScopeCoversEveryOperationAndBothStudyTypes()
+    public function testStartFromATemplateWithNoScopeCoversEveryOperationAndEveryStudyType()
     {
         $this->actingAsTestUser();
         $m = $this->makeMasters();
@@ -631,7 +631,7 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
         $start = Repo::startFrom($id);
 
         $this->assertContains($m['operation'], $start['operation_ids']);
-        $this->assertSame(['interview_training', 'production_floor'], $start['study_types']);
+        $this->assertSame(\App\Support\TimeStudy\StudyTypes::selectable(), $start['study_types']);
     }
 
     public function testStartFromAManualOnlyTemplateIsNotLimited()
@@ -811,15 +811,15 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
     {
         $unique = strtoupper(substr(md5(uniqid('', true)), 0, 8));
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $familyId = ProductFamilies::forGroup($groupId);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => $familyId, 'created_at' => now(), 'updated_at' => now()]);
+        $placement = ProductFamilies::placement($groupId);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...$placement, 'created_at' => now(), 'updated_at' => now()]);
         $baseOperationId = $this->makeBaseOperation();
         $machineId = $this->makeMachineType($unique);
 
         return [
             'unique' => $unique,
             'group' => $groupId,
-            'family' => $familyId,
+            'family' => $placement['product_family_id'],
             'category' => $categoryId,
             'baseOperation' => $baseOperationId,
             'machine' => $machineId,
@@ -881,7 +881,7 @@ class TimeStudyTemplateRepositoryTest extends RepositoryTestCase
         return DB::table('time_studies')->insertGetId([
             'factory_id' => $factoryId,
             'study_date' => '2026-10-01',
-            'time_study_type' => 'interview_training',
+            'time_study_type' => 'tc_operation',
             'operation_id' => $operationId,
             'employee_id' => $employeeId,
             'template_version_id' => $versionId,

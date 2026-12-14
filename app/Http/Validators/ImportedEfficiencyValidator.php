@@ -3,6 +3,7 @@
 namespace App\Http\Validators;
 
 use App\Support\TimeStudy\ImportedBaseline;
+use App\Support\TimeStudy\StudyTypes;
 
 class ImportedEfficiencyValidator
 {
@@ -26,9 +27,10 @@ class ImportedEfficiencyValidator
     ], self::valueRules($today));
   }
 
-  public static function updateRules(string $today)
+  /** $currentType may be kept even when it is no longer offered, so an old row can still be corrected. */
+  public static function updateRules(string $today, string $currentType)
   {
-    return array_merge(['updated_at' => 'required|date'], self::valueRules($today));
+    return array_merge(['updated_at' => 'required|date'], self::valueRules($today, [$currentType]));
   }
 
   /** The request around an upload; each row is then checked on its own with rowRules(). */
@@ -36,7 +38,7 @@ class ImportedEfficiencyValidator
   {
     return [
       'file_name' => 'nullable|string|max:255',
-      'time_study_type' => 'required|in:interview_training,production_floor',
+      'time_study_type' => 'required|in:' . implode(',', StudyTypes::importable()),
       'rows' => 'required|array|min:1|max:' . self::MAX_ROWS,
       'rows.*' => 'array',
     ];
@@ -77,12 +79,12 @@ class ImportedEfficiencyValidator
     ];
   }
 
-  private static function valueRules(string $today)
+  private static function valueRules(string $today, array $alsoAllowed = [])
   {
     return [
       'efficiency_pct' => self::efficiencyRules(),
       'study_date' => self::dateRules($today),
-      'time_study_type' => 'required|in:interview_training,production_floor',
+      'time_study_type' => 'required|in:' . implode(',', array_merge(StudyTypes::importable(), $alsoAllowed)),
       'smv' => self::smvRules(),
     ];
   }

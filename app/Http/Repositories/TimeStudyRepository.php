@@ -10,6 +10,7 @@ use App\TimeStudyTemplate;
 use App\TimeStudyTemplateVersion;
 use App\Support\TimeStudy\SmvResolver;
 use App\Support\TimeStudy\StudyEvaluator;
+use App\Support\TimeStudy\StudyTypes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +24,7 @@ class TimeStudyRepository
   // efficiency, template, status, quality) is decided here, never trusted from the request.
   private const CLIENT_HEADER_FIELDS = [
     'factory_id', 'study_date', 'time_study_type', 'operation_id', 'style_id', 'employee_id',
-    'conducted_by_id', 'total_down_time_ms', 'total_hold_ms', 'total_cycle_ms',
+    'team_id', 'conducted_by_id', 'total_down_time_ms', 'total_hold_ms', 'total_cycle_ms',
   ];
 
   /**
@@ -73,6 +74,11 @@ class TimeStudyRepository
       ? TimeStudyPlanRepository::assertCanRecord((int) $rec['time_study_plan_item_id'], $rec)
       : null;
 
+    // A planned study's type must equal its plan's, so only a plan made before a type was retired can record it.
+    if (!$planItem && StudyTypes::isRetired($rec['time_study_type'])) {
+      throw new \App\Exceptions\GeneralException(StudyTypes::label($rec['time_study_type']) . ' is no longer used for new studies. Choose another study type.');
+    }
+
     $version = self::resolveTemplateVersion($rec['template_version_id'] ?? null);
     $definition = $version->definition;
     $purpose = $version->template->purpose;
@@ -103,6 +109,7 @@ class TimeStudyRepository
     $headerData = array_intersect_key($rec, array_flip(self::CLIENT_HEADER_FIELDS));
     // No explicit conductor means the logged-in user conducted the study themselves.
     $headerData['conducted_by_id'] = $headerData['conducted_by_id'] ?? Auth::id();
+    $headerData['team_id'] = self::resolveTeamId($rec['team_id'] ?? null, (int) $rec['employee_id'], $rec['factory_id'] ?? null);
     $stats = $evaluation['stats'];
     $headerData = array_merge($headerData, [
       // Snapshotted from the operation so analytics need not join through masters that may change.
@@ -117,7 +124,8 @@ class TimeStudyRepository
       'template_version_id' => $version->id,
       'template_overridden' => !empty($rec['template_overridden']),
       'purpose' => $purpose,
-      'counts_in_matrix' => !empty($definition['counts_in_matrix']),
+      // Both the template and the kind of study must allow it.
+      'counts_in_matrix' => !empty($definition['counts_in_matrix']) && StudyTypes::countsInMatrix($rec['time_study_type']),
       'status' => $evaluation['status'],
       'quality_score' => $evaluation['quality_score'],
       'quality_breakdown' => $evaluation['quality_breakdown'],
@@ -141,6 +149,27 @@ class TimeStudyRepository
     }
 
     return $model;
+  }
+
+  /**
+   * The team a study is recorded under. A chosen team must belong to the study's factory. A client
+   * that sends none gets the operator's current team, when that team is in the study's factory.
+   */
+  public static function resolveTeamId(?int $teamId, int $employeeId, ?int $factoryId): ?int
+  {
+    $chosen = $teamId !== null;
+    $teamId ??= DB::table('employees')->where('id', $employeeId)->value('team_id');
+    if ($teamId === null) {
+      return null;
+    }
+    if ($factoryId !== null && (int) DB::table('teams')->where('id', $teamId)->value('factory_id') !== (int) $factoryId) {
+      if ($chosen) {
+        throw new \App\Exceptions\GeneralException('The selected team does not belong to this factory.');
+      }
+      return null;
+    }
+
+    return (int) $teamId;
   }
 
   /**
