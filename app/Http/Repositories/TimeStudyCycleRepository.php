@@ -39,7 +39,7 @@ class TimeStudyCycleRepository
             ->mapWithKeys(fn ($o) => [(int) $o->id => $o->code ? "{$o->code} — {$o->description}" : (string) $o->description])->all();
 
         // The fields every operation's study shares. Each study is then validated by the normal study rules.
-        $shared = array_intersect_key($rec, array_flip(['factory_id', 'study_date', 'time_study_type', 'style_id', 'employee_id', 'conducted_by_id']));
+        $shared = array_intersect_key($rec, array_flip(['factory_id', 'study_date', 'time_study_type', 'style_id', 'employee_id', 'team_id', 'conducted_by_id']));
 
         $planIds = [];
         foreach ($operations as $op) {

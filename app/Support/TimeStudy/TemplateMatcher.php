@@ -29,13 +29,14 @@ class TemplateMatcher
 
     /**
      * @param array<int,array{field:string,ref_id:int|string}> $conditions
-     * @param array<string,int|string|null> $attributes the operation's id for each field
+     * @param array<string,int|string|int[]|null> $attributes the operation's id for each field, or several
+     *        when it satisfies more than one (a study type and its category)
      */
     public static function matches(array $conditions, array $attributes): bool
     {
         foreach (self::groupByField($conditions) as $field => $allowed) {
-            $actual = $attributes[$field] ?? null;
-            if ($actual === null || !in_array((int) $actual, $allowed, true)) {
+            $actual = array_map('intval', (array) ($attributes[$field] ?? []));
+            if (array_intersect($actual, $allowed) === []) {
                 return false;
             }
         }
@@ -49,6 +50,22 @@ class TemplateMatcher
     }
 
     /**
+     * Which of two scopes is narrower: the fields named decide; between equals, naming study types beats
+     * naming a whole category of them.
+     */
+    public static function compareScope(array $a, array $b): int
+    {
+        return [self::specificity($a), self::namesOnlyStudyTypes($a)] <=> [self::specificity($b), self::namesOnlyStudyTypes($b)];
+    }
+
+    private static function namesOnlyStudyTypes(array $conditions): int
+    {
+        $ids = self::groupByField($conditions)['study_type'] ?? [];
+
+        return $ids !== [] && array_filter($ids, fn ($id) => StudyTypes::isCategoryId($id)) === [] ? 1 : 0;
+    }
+
+    /**
      * Most specific first; equal specificity goes to the most recently published.
      *
      * @param array<int,array{id:int,conditions:array,published_at:?string}> $templates
@@ -56,8 +73,8 @@ class TemplateMatcher
     public static function rank(array $templates): array
     {
         usort($templates, function ($a, $b) {
-            return [self::specificity($b['conditions']), (string) ($b['published_at'] ?? ''), $b['id']]
-                <=> [self::specificity($a['conditions']), (string) ($a['published_at'] ?? ''), $a['id']];
+            return self::compareScope($b['conditions'], $a['conditions'])
+                ?: [(string) ($b['published_at'] ?? ''), $b['id']] <=> [(string) ($a['published_at'] ?? ''), $a['id']];
         });
 
         return $templates;

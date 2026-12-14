@@ -52,7 +52,7 @@ class StyleTaActionsExport implements FromCollection, WithHeadings, WithMapping,
     public function headings(): array
     {
         return ['Style', 'Style Code', 'Phase', 'Sequence', 'Action', 'Designation', 'Employee No', 'Employee',
-            'Process Time', 'Planned Date', 'Actual Date', 'Status', 'Remarks'];
+            'Process Time', 'Critical', 'Planned Date', 'Actual Date', 'Status', 'Remarks'];
     }
 
     public function map($action): array
@@ -69,6 +69,7 @@ class StyleTaActionsExport implements FromCollection, WithHeadings, WithMapping,
             optional($employee)->employee_no,
             $employee ? ($employee->full_name ?: trim($employee->first_name.' '.$employee->last_name)) : null,
             $action->process_time,
+            $action->is_critical ? 'Yes' : 'No',
             $action->planned_date ? ExcelDate::dateTimeToExcel($action->planned_date) : null,
             $action->actual_date ? ExcelDate::dateTimeToExcel($action->actual_date) : null,
             self::STATUS_LABELS[StyleTaActionRepository::statusFor($action, $this->today)],
@@ -86,9 +87,9 @@ class StyleTaActionsExport implements FromCollection, WithHeadings, WithMapping,
         ];
     }
 
-    /** Planned Date (J) and Actual Date (K) render as real Excel dates, not text. */
+    /** Planned Date (K) and Actual Date (L) render as real Excel dates, not text. */
     public function columnFormats(): array
     {
-        return ['J' => NumberFormat::FORMAT_DATE_YYYYMMDD, 'K' => NumberFormat::FORMAT_DATE_YYYYMMDD];
+        return ['K' => NumberFormat::FORMAT_DATE_YYYYMMDD, 'L' => NumberFormat::FORMAT_DATE_YYYYMMDD];
     }
 }

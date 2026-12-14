@@ -48,7 +48,7 @@ class StyleOperationCopyTest extends TestCase
 
     private function makeCategory(string $suffix, int $groupId): int
     {
-        return DB::table('product_categories')->insertGetId(['name' => 'C'.$suffix, 'code' => 'C'.$suffix, 'product_family_id' => ProductFamilies::forGroup($groupId)] + $this->now);
+        return DB::table('product_categories')->insertGetId(['name' => 'C'.$suffix, 'code' => 'C'.$suffix, ...ProductFamilies::placement($groupId)] + $this->now);
     }
 
     private function makeStyle(array $world, string $name, ?int $categoryId = null): int

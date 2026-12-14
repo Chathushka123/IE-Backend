@@ -33,11 +33,13 @@ class TaTemplateAction extends Model
         'name',
         'designation_id',
         'process_time',
+        'is_critical',
         'is_active',
     ];
 
     protected $casts = [
         'sequence' => 'integer',
+        'is_critical' => 'boolean',
         'is_active' => 'boolean',
     ];
 

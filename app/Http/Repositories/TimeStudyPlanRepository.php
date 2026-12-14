@@ -11,6 +11,7 @@ use App\TimeStudyPlan;
 use App\TimeStudyPlanItem;
 use App\TimeStudyTemplateVersion;
 use Carbon\Carbon;
+use App\Support\TimeStudy\StudyTypes;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -35,7 +36,6 @@ class TimeStudyPlanRepository
      */
     public const CLAIM_MINUTES = 5;
     public const MAX_PAIRS = 400;
-    private const TYPES = ['interview_training', 'production_floor'];
 
     // ---------------------------------------------------------------
     // Reading
@@ -174,7 +174,7 @@ class TimeStudyPlanRepository
             }
             $coverage = TimeStudyTemplateRepository::coverageOfVersion($plan->templateVersion);
             if (array_key_exists('time_study_type', $setup)) {
-                $changes['time_study_type'] = self::validType($setup['time_study_type'], $coverage['study_types']);
+                $changes['time_study_type'] = self::validType($setup['time_study_type'], $coverage['study_types'], $plan->time_study_type);
             }
             if (array_key_exists('style_id', $setup)) {
                 $changes['style_id'] = self::validStyle($setup['style_id']);
@@ -202,8 +202,8 @@ class TimeStudyPlanRepository
         if ($plan->time_study_type === null) {
             throw new GeneralException('Choose the study type before starting the plan.');
         }
-        if ($plan->time_study_type === 'production_floor' && $plan->style_id === null) {
-            throw new GeneralException('A production-floor plan needs a style.');
+        if (StudyTypes::requiresStyle($plan->time_study_type) && $plan->style_id === null) {
+            throw new GeneralException('A ' . StudyTypes::label($plan->time_study_type) . ' plan needs a style.');
         }
 
         $problems = self::problemsFor($plan, true);
@@ -409,7 +409,7 @@ class TimeStudyPlanRepository
             throw new GeneralException('This plan runs under a different template version than the one chosen for the study.');
         }
         if (($rec['time_study_type'] ?? null) !== $plan->time_study_type) {
-            throw new GeneralException('This plan is for ' . ($plan->time_study_type === 'production_floor' ? 'production floor' : 'interview and training') . ' studies.');
+            throw new GeneralException('This plan is for ' . StudyTypes::label($plan->time_study_type) . ' studies.');
         }
         if ($plan->style_id !== null && (int) ($rec['style_id'] ?? 0) !== (int) $plan->style_id) {
             throw new GeneralException('This plan is for a specific style.');
@@ -471,13 +471,17 @@ class TimeStudyPlanRepository
         }
     }
 
-    private static function validType($type, array $allowed): ?string
+    /** $current is what the plan already has: a plan made before its type was retired keeps it. */
+    private static function validType($type, array $allowed, ?string $current = null): ?string
     {
         if ($type === null || $type === '') {
             return null;
         }
-        if (!in_array($type, self::TYPES, true)) {
-            throw new GeneralException('Choose interview and training or production floor.');
+        if ($type === $current && StudyTypes::isRetired($type)) {
+            return $type;
+        }
+        if (!in_array($type, StudyTypes::selectable(), true)) {
+            throw new GeneralException('Choose a study type from the list.');
         }
         if (!in_array($type, $allowed, true)) {
             throw new GeneralException('This template does not cover that kind of study.');
@@ -686,6 +690,7 @@ class TimeStudyPlanRepository
                         'last_name' => $employee->last_name,
                         'full_name' => self::employeeName($employee),
                         'factory_id' => (int) $employee->factory_id,
+                        'team_id' => $employee->team_id !== null ? (int) $employee->team_id : null,
                     ] : null,
                     'status' => $item->status,
                     'skip_reason' => $item->skip_reason,

@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Support\TimeStudy\StudyTypes;
 use App\TimeStudy;
 use App\Support\RequestTimezone;
 use App\Support\TimeStudy\ImportedBaseline;
@@ -55,6 +56,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
                 'operation.baseOperation',
                 'style',
                 'employee.department',
+                'team',
                 'conductedBy:id,name,email',
                 'productCategory',
                 'machineType',
@@ -104,6 +106,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
             'Recorded At',
             'Conducted By',
             'Source',
+            'Team',
         ];
     }
 
@@ -112,7 +115,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
         return [
             $study->id,
             optional($study->study_date)->format('Y-m-d'),
-            $study->time_study_type === 'interview_training' ? 'Interview & Training' : 'Production Floor',
+            StudyTypes::label($study->time_study_type),
             optional($study->factory)->name,
             optional($study->operation)->code,
             optional($study->operation)->description,
@@ -141,6 +144,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
             $study->created_at?->copy()->setTimezone(RequestTimezone::get())->format('Y-m-d H:i'),
             optional($study->conductedBy)->name,
             $study->source === ImportedBaseline::SOURCE_IMPORTED ? 'Imported' : 'Recorded',
+            optional($study->team)->name,
         ];
     }
 
@@ -195,6 +199,7 @@ class TimeStudyExport implements FromCollection, WithHeadings, WithMapping, With
             'AB' => 16, // Recorded At
             'AC' => 22, // Conducted By
             'AD' => 12, // Source
+            'AE' => 22, // Team
         ];
     }
 }

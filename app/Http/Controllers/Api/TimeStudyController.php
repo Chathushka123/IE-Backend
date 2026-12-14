@@ -7,6 +7,8 @@ use App\Http\Repositories\TimeStudyRepository;
 use App\Http\Repositories\TimeStudyReviewRepository;
 use App\Http\Repositories\TimeStudyCycleReportRepository;
 use App\Http\Repositories\TimeStudyCycleRepository;
+use App\Http\Repositories\TimeStudyLineTimingRepository;
+use App\Http\Repositories\TimeStudySkillProgressRepository;
 use App\Http\Repositories\TimeStudySmvSessionRepository;
 use App\Http\Repositories\OperationSmvRepository;
 use App\Http\Repositories\TimeStudyDashboardRepository;
@@ -30,6 +32,7 @@ class TimeStudyController extends Controller
             'operation.machineType',
             'style',
             'employee.department',
+            'team:id,name,code',
             // Column-restricted: never serialize password/token fields.
             'conductedBy:id,name,email',
             'productCategory',
@@ -120,6 +123,26 @@ class TimeStudyController extends Controller
     {
         try {
             return response()->json(['status' => 'success', 'data' => TimeStudyCycleReportRepository::report($request->query())], 200);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);
+        }
+    }
+
+    /** Line reports of one style (Yamazumi, QCO capacity): average observed time per operator and operation. */
+    public function lineTimings(Request $request)
+    {
+        try {
+            return response()->json(['status' => 'success', 'data' => TimeStudyLineTimingRepository::report($request->query())], 200);
+        } catch (Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);
+        }
+    }
+
+    /** Skill development: each operator's progress on each operation from one study day to the next. */
+    public function skillProgress(Request $request)
+    {
+        try {
+            return response()->json(['status' => 'success', 'data' => TimeStudySkillProgressRepository::report($request->query())], 200);
         } catch (Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);
         }

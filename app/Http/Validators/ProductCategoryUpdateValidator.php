@@ -7,9 +7,9 @@ use Illuminate\Validation\Rule;
 
 class ProductCategoryUpdateValidator
 {
-  public static function getUpdateRules($keyIgnore)
+  public static function getUpdateRules($keyIgnore, $familyId = null)
   {
-    return array_merge(ProductCategoryCommonValidator::getCommonRules(), [
+    return array_merge(ProductCategoryCommonValidator::getCommonRules($familyId), [
       'name' => ['required', 'string', 'max:255', Rule::unique('product_categories', 'name')->ignore($keyIgnore)],
       'code' => ['required', 'string', 'max:50', Rule::unique('product_categories', 'code')->ignore($keyIgnore)],
     ]);

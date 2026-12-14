@@ -90,7 +90,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context(['layout' => ['operators_per_operation' => ['mode' => 'one'], 'operations_per_operator' => 'one']]);
-        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'interview_training', 'pairs' => [$this->pair($c, 0, 0), $this->pair($c, 0, 1)]]));
+        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'tc_operation', 'pairs' => [$this->pair($c, 0, 0), $this->pair($c, 0, 1)]]));
 
         $this->assertStringContainsString('has 2 operators', $plan['problems'][0]);
         try {
@@ -107,7 +107,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context(['layout' => ['operators_per_operation' => ['mode' => 'several', 'min' => 2], 'operations_per_operator' => 'one']]);
-        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'interview_training', 'pairs' => [$this->pair($c, 0, 0)]]));
+        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'tc_operation', 'pairs' => [$this->pair($c, 0, 0)]]));
 
         $this->expectException(GeneralException::class);
         $this->expectExceptionMessage('needs at least 2');
@@ -118,7 +118,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context(['layout' => ['operators_per_operation' => ['mode' => 'several', 'min' => 2], 'operations_per_operator' => 'one']]);
-        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'interview_training', 'pairs' => [$this->pair($c, 0, 0), $this->pair($c, 0, 1)]]));
+        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'tc_operation', 'pairs' => [$this->pair($c, 0, 0), $this->pair($c, 0, 1)]]));
 
         $started = Plans::activate($plan['id']);
 
@@ -134,7 +134,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
 
         $this->assertThrowsMessage('study type', fn () => Plans::activate($plan['id']));
 
-        Plans::update($plan['id'], ['time_study_type' => 'production_floor']);
+        Plans::update($plan['id'], ['time_study_type' => 'time_study']);
         $this->assertThrowsMessage('needs a style', fn () => Plans::activate($plan['id']));
 
         Plans::update($plan['id'], ['style_id' => $c['styleId']]);
@@ -145,7 +145,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context();
-        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'interview_training']));
+        $plan = Plans::create($this->planInput($c, ['time_study_type' => 'tc_operation']));
 
         $this->assertThrowsMessage('Add at least one operator', fn () => Plans::activate($plan['id']));
     }
@@ -349,8 +349,8 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
             'operator' => $input['employee_id'] = $c['employees'][1],
             'operation' => $input['operation_id'] = $c['operations'][1],
             'template' => $input['template_version_id'] = $this->publishedTemplate('Other '.uniqid())['version_id'],
-            // A production-floor study needs a style to get as far as the plan check.
-            'type' => [$input['time_study_type'] = 'production_floor', $input['style_id'] = $c['styleId']],
+            // A time study needs a style to get as far as the plan check.
+            'type' => [$input['time_study_type'] = 'time_study', $input['style_id'] = $c['styleId']],
         };
 
         $this->assertThrowsMessage($message, fn () => TimeStudyRepository::createRec($input));
@@ -363,8 +363,32 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
             'another operator' => ['operator', 'not for the operator and operation'],
             'another operation' => ['operation', 'not for the operator and operation'],
             'another template version' => ['template', 'different template version'],
-            'another kind of study' => ['type', 'interview and training'],
+            'another kind of study' => ['type', 'This plan is for TC - Operation studies.'],
         ];
+    }
+
+    public function testAPlanMadeBeforeItsTypeWasRetiredCanStillBeStartedAndRecorded()
+    {
+        $this->actingAsTestUser();
+        $c = $this->context();
+        $plan = Plans::create($this->planInput($c, ['pairs' => [$this->pair($c, 0, 0)]]));
+        DB::table('time_study_plans')->where('id', $plan['id'])->update(['time_study_type' => 'interview_training']);
+
+        // The study screen sends the plan's own type back before starting it.
+        Plans::update($plan['id'], ['time_study_type' => 'interview_training']);
+        $started = Plans::activate($plan['id']);
+        $study = TimeStudyRepository::createRec(['time_study_type' => 'interview_training'] + $this->studyInput($c, $started['items'][0]['id'], 0, 0));
+
+        $this->assertSame('interview_training', $study->fresh()->time_study_type);
+        $this->assertTrue((bool) $study->fresh()->counts_in_matrix);
+    }
+
+    public function testANewPlanCannotUseARetiredType()
+    {
+        $this->actingAsTestUser();
+        $c = $this->context();
+
+        $this->assertThrowsMessage('Choose a study type from the list', fn () => Plans::create($this->planInput($c, ['time_study_type' => 'interview_training'])));
     }
 
     public function testAStudyIsRefusedWhileAnotherAnalystHoldsThePair()
@@ -448,7 +472,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context();
-        $draft = Plans::create($this->planInput($c, ['time_study_type' => 'interview_training', 'pairs' => [$this->pair($c, 0, 0)]]));
+        $draft = Plans::create($this->planInput($c, ['time_study_type' => 'tc_operation', 'pairs' => [$this->pair($c, 0, 0)]]));
         $running = $this->runningPlan($c, [$this->pair($c, 0, 0), $this->pair($c, 1, 1)]);
 
         $this->actingAsTestUser();
@@ -654,10 +678,10 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
         return ['operation_id' => $c['operations'][$operationIndex], 'employee_id' => $c['employees'][$employeeIndex]];
     }
 
-    /** A started plan (interview and training) with the given pairs, or one pair by default. */
+    /** A started plan (TC - Operation) with the given pairs, or one pair by default. */
     private function runningPlan(array $c, ?array $pairs = null, array $extra = []): array
     {
-        $plan = Plans::create($this->planInput($c, $extra + ['time_study_type' => 'interview_training', 'pairs' => $pairs ?? [$this->pair($c, 0, 0)]]));
+        $plan = Plans::create($this->planInput($c, $extra + ['time_study_type' => 'tc_operation', 'pairs' => $pairs ?? [$this->pair($c, 0, 0)]]));
 
         return Plans::activate($plan['id']);
     }
@@ -672,7 +696,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
         return [
             'factory_id' => $c['factory'],
             'study_date' => now()->toDateString(),
-            'time_study_type' => 'interview_training',
+            'time_study_type' => 'tc_operation',
             'operation_id' => $c['operations'][$operationIndex],
             'employee_id' => $c['employees'][$employeeIndex],
             'template_version_id' => $c['versionId'],
@@ -708,7 +732,7 @@ class TimeStudyPlanRepositoryTest extends RepositoryTestCase
         $baseCategoryId = DB::table('base_operation_categories')->insertGetId(['name' => 'Cat '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
 

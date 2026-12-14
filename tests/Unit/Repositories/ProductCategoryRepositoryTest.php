@@ -9,23 +9,25 @@ use App\ProductGroup;
 
 class ProductCategoryRepositoryTest extends RepositoryTestCase
 {
-    /** A category belongs to a family, which belongs to a group; returns the family id. */
-    private function makeProductFamily(): int
+    /** @return array{product_group_id: int, product_family_id: int} a family and the group it is in */
+    private function makePlacement(): array
     {
         $groupId = ProductGroup::create(['name' => 'Knits', 'code' => 'KNT'])->id;
+        $family = ProductFamily::create(['name' => 'Tees', 'code' => 'TEE']);
+        $family->productGroups()->attach($groupId);
 
-        return ProductFamily::create(['name' => 'Tees', 'code' => 'TEE', 'product_group_id' => $groupId])->id;
+        return ['product_group_id' => $groupId, 'product_family_id' => $family->id];
     }
 
     public function testCreatesWithAUniqueCode()
     {
         $this->actingAsTestUser();
-        $familyId = $this->makeProductFamily();
+        $placement = $this->makePlacement();
 
         $model = ProductCategoryRepository::createRec([
             'name' => 'T-Shirts',
             'code' => 'TSH',
-            'product_family_id' => $familyId,
+        ] + $placement + [
         ]);
 
         $this->assertDatabaseHas('product_categories', ['id' => $model->id, 'code' => 'TSH']);
@@ -34,37 +36,37 @@ class ProductCategoryRepositoryTest extends RepositoryTestCase
     public function testRejectsAMissingCode()
     {
         $this->actingAsTestUser();
-        $familyId = $this->makeProductFamily();
+        $placement = $this->makePlacement();
 
         $this->expectException(GeneralException::class);
         $this->expectExceptionMessageMatches('/code/i');
 
         ProductCategoryRepository::createRec([
             'name' => 'T-Shirts',
-            'product_family_id' => $familyId,
+        ] + $placement + [
         ]);
     }
 
     public function testRejectsADuplicateCodeOnCreate()
     {
         $this->actingAsTestUser();
-        $familyId = $this->makeProductFamily();
+        $placement = $this->makePlacement();
 
-        ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH', 'product_family_id' => $familyId]);
+        ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH'] + $placement);
 
         $this->expectException(GeneralException::class);
         $this->expectExceptionMessageMatches('/code/i');
 
-        ProductCategoryRepository::createRec(['name' => 'Polos', 'code' => 'TSH', 'product_family_id' => $familyId]);
+        ProductCategoryRepository::createRec(['name' => 'Polos', 'code' => 'TSH'] + $placement);
     }
 
     public function testRejectsAnUpdateThatDuplicatesAnotherRecordsCode()
     {
         $this->actingAsTestUser();
-        $familyId = $this->makeProductFamily();
+        $placement = $this->makePlacement();
 
-        $model = ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH', 'product_family_id' => $familyId]);
-        ProductCategoryRepository::createRec(['name' => 'Polos', 'code' => 'PLO', 'product_family_id' => $familyId]);
+        $model = ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH'] + $placement);
+        ProductCategoryRepository::createRec(['name' => 'Polos', 'code' => 'PLO'] + $placement);
 
         $this->expectException(GeneralException::class);
         $this->expectExceptionMessageMatches('/code/i');
@@ -72,7 +74,7 @@ class ProductCategoryRepositoryTest extends RepositoryTestCase
         ProductCategoryRepository::updateRec($model->id, [
             'name' => 'T-Shirts',
             'code' => 'PLO',
-            'product_family_id' => $familyId,
+        ] + $placement + [
             'updated_at' => $model->updated_at,
         ]);
     }
@@ -97,13 +99,25 @@ class ProductCategoryRepositoryTest extends RepositoryTestCase
         ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH', 'product_family_id' => 999999]);
     }
 
-    public function testTheCategoryReachesItsGroupThroughItsFamily()
+    public function testTheCategoryRecordsItsGroup()
     {
         $this->actingAsTestUser();
-        $familyId = $this->makeProductFamily();
+        $placement = $this->makePlacement();
 
-        $model = ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH', 'product_family_id' => $familyId]);
+        $model = ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH'] + $placement);
 
-        $this->assertSame('Knits', $model->fresh()->productFamily->productGroup->name);
+        $this->assertSame('Knits', $model->fresh()->productGroup->name);
+    }
+
+    public function testRejectsAGroupTheFamilyIsNotIn()
+    {
+        $this->actingAsTestUser();
+        $placement = $this->makePlacement();
+        $other = ProductGroup::create(['name' => 'Wovens', 'code' => 'WVN'])->id;
+
+        $this->expectException(GeneralException::class);
+        $this->expectExceptionMessage('This product family is not in the selected product group.');
+
+        ProductCategoryRepository::createRec(['name' => 'T-Shirts', 'code' => 'TSH', 'product_group_id' => $other] + $placement);
     }
 }

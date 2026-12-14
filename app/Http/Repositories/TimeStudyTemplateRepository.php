@@ -308,12 +308,12 @@ class TimeStudyTemplateRepository
         $losses = [];
         foreach ($matched as $op) {
             $lostTo = null;
-            foreach ($coveredTypes as $typeId) {
-                $attributes = $op['attributes'] + ['study_type' => $typeId];
+            foreach ($coveredTypes as $type) {
+                $attributes = $op['attributes'] + ['study_type' => StudyTypes::matchIds($type)];
                 $rivals = array_filter($others, fn ($t) => TemplateMatcher::matches($t['conditions'], $attributes));
                 $best = TemplateMatcher::rank(array_values($rivals))[0] ?? null;
                 // A tie goes to the template published last, which this draft would be.
-                if ($best !== null && TemplateMatcher::specificity($conditions) < TemplateMatcher::specificity($best['conditions'])) {
+                if ($best !== null && TemplateMatcher::compareScope($conditions, $best['conditions']) < 0) {
                     $lostTo = $best;
                     break;
                 }
@@ -347,7 +347,7 @@ class TimeStudyTemplateRepository
         }
 
         // Until the kind of study is known, only templates that do not name a study type can match.
-        $attributes = $operation['attributes'] + ['study_type' => StudyTypes::idOf($studyType)];
+        $attributes = $operation['attributes'] + ['study_type' => StudyTypes::matchIds($studyType)];
 
         $all = self::publishedCandidates($purpose, null, true);
         $automatic = array_values(array_filter($all, fn ($t) => !$t['manual_only']));
@@ -397,7 +397,10 @@ class TimeStudyTemplateRepository
         $operations = $limited
             ? array_keys(array_filter(OperationCatalog::all(), fn ($op) => TemplateMatcher::matches(self::withoutStudyType($candidate['conditions']), $op['attributes'])))
             : null;
-        $typeIds = $limited ? self::studyTypesOf($candidate['conditions']) : StudyTypes::all();
+        $types = $limited ? self::studyTypesOf($candidate['conditions']) : StudyTypes::selectable();
+        if ($template->purpose === 'smv') {
+            $types = array_values(array_intersect($types, StudyTypes::forSmv()));
+        }
 
         return [
             'template_id' => $candidate['id'],
@@ -410,7 +413,7 @@ class TimeStudyTemplateRepository
             'operation_ids' => $operations === null ? null : array_map('intval', $operations),
             // Production-floor studies start from a style, so only styles whose bulletin has one of the covered operations are useful.
             'style_ids' => $operations === null ? null : self::stylesWithOperations($operations),
-            'study_types' => array_keys(array_filter(StudyTypes::IDS, fn ($typeId) => in_array($typeId, $typeIds, true))),
+            'study_types' => $types,
         ];
     }
 
@@ -429,12 +432,12 @@ class TimeStudyTemplateRepository
         $operations = $unlimited
             ? null
             : array_map('intval', array_keys(array_filter(OperationCatalog::all(), fn ($op) => TemplateMatcher::matches(self::withoutStudyType($conditions), $op['attributes']))));
-        $typeIds = $unlimited ? StudyTypes::all() : self::studyTypesOf($conditions);
+        $types = $unlimited ? StudyTypes::selectable() : self::studyTypesOf($conditions);
 
         return [
             'operation_ids' => $operations,
             'style_ids' => $operations === null ? null : self::stylesWithOperations($operations),
-            'study_types' => array_keys(array_filter(StudyTypes::IDS, fn ($typeId) => in_array($typeId, $typeIds, true))),
+            'study_types' => $types,
         ];
     }
 
@@ -465,12 +468,12 @@ class TimeStudyTemplateRepository
         return array_values(array_filter($conditions, fn ($c) => $c['field'] !== 'study_type'));
     }
 
-    /** The study type ids a template covers: the ones it names, or all of them when it names none. @return int[] */
+    /** The study types a template covers: those it names (or whose category it names), or all of them. @return string[] */
     private static function studyTypesOf(array $conditions): array
     {
         $named = array_values(array_unique(array_map(fn ($c) => (int) $c['ref_id'], array_filter($conditions, fn ($c) => $c['field'] === 'study_type'))));
 
-        return $named ?: StudyTypes::all();
+        return StudyTypes::covered($named);
     }
 
     /** Latest published version of every live template of this purpose, shaped for matching. */

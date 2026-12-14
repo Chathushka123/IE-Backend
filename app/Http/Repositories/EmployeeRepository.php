@@ -11,6 +11,7 @@ use App\Department;
 use App\Designation;
 use App\Shift;
 use App\Team;
+use App\Support\TeamNames;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -378,8 +379,8 @@ class EmployeeRepository
     // the frontend's IMPORT_HEADER_MAP still maps them from the "Team"/"Base Team" column headers
     // (see EmployeesExport.php), only the DB-facing $rec output keys and user-facing labels changed
     // to match the renamed team_id/base_team_id columns.
-    self::setIfNotNull($rec, 'team_id', self::resolveForeignKey(Team::class, $row['production_line'] ?? null, 'Team', false));
-    self::setIfNotNull($rec, 'base_team_id', self::resolveForeignKey(Team::class, $row['base_line'] ?? null, 'Base Team', false));
+    self::setIfNotNull($rec, 'team_id', TeamNames::resolve($row['production_line'] ?? null, $rec['factory_id'], 'Team'));
+    self::setIfNotNull($rec, 'base_team_id', TeamNames::resolve($row['base_line'] ?? null, $rec['factory_id'], 'Base Team'));
     self::setIfNotNull($rec, 'shift_id', self::resolveShift($row['shift'] ?? null, $rec['factory_id']));
     self::setIfNotNull($rec, 'employee_status', self::blankToNull($row['employee_status'] ?? null));
 

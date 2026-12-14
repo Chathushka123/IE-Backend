@@ -88,7 +88,7 @@ class TimeStudyTemplateApiTest extends TestCase
         $this->getJson("/api/v1/timeStudyTemplates/$id/startFrom", $h)
             ->assertOk()
             ->assertJsonPath('data.name', 'Start here')
-            ->assertJsonPath('data.study_types', ['interview_training', 'production_floor']);
+            ->assertJsonPath('data.study_types', \App\Support\TimeStudy\StudyTypes::selectable());
     }
 
     public function testDiscardDuplicateAndArchiveRoutesWork()

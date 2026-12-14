@@ -20,7 +20,7 @@ class StyleDuplicateTest extends TestCase
         $now = ['created_at' => now(), 'updated_at' => now()];
 
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'G'.$u, 'code' => 'G'.$u] + $now);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'C'.$u, 'code' => 'C'.$u, 'product_family_id' => ProductFamilies::forGroup($groupId)] + $now);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'C'.$u, 'code' => 'C'.$u, ...ProductFamilies::placement($groupId)] + $now);
         $customerId = DB::table('customers')->insertGetId(['description' => 'Cu'.$u, 'code' => 'CU'.$u] + $now);
         $seasonId = DB::table('seasons')->insertGetId(['name' => 'Summer', 'code' => 'SU'.$u, 'customer_id' => $customerId] + $now);
         $factoryId = DB::table('factories')->insertGetId(['name' => 'F'.$u, 'code' => 'F'.$u, 'is_active' => true] + $now);

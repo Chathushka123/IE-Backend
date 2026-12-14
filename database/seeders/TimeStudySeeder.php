@@ -75,7 +75,7 @@ class TimeStudySeeder extends Seeder
                 ? $now->copy()->subDays(mt_rand(0, 10))
                 : $now->copy()->subDays(mt_rand(11, 365));
 
-            $timeStudyType = mt_rand(1, 100) <= 75 ? 'production_floor' : 'interview_training';
+            $timeStudyType = mt_rand(1, 100) <= 75 ? 'time_study' : 'tc_operation';
 
             $skill = $employeeSkill[$employee->id];
             $efficiencyPct = max(45, min(135, round($skill * mt_rand(85, 115), 2)));

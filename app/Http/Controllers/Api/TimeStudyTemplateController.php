@@ -70,7 +70,7 @@ class TimeStudyTemplateController extends Controller
             $request->validate([
                 'operation_id' => 'required|integer',
                 'purpose' => 'nullable|in:perf,smv',
-                'time_study_type' => 'nullable|in:interview_training,production_floor',
+                'time_study_type' => 'nullable|in:' . implode(',', \App\Support\TimeStudy\StudyTypes::values()),
             ]);
 
             return TimeStudyTemplateRepository::resolve(

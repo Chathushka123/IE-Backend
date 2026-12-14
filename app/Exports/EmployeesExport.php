@@ -11,6 +11,7 @@ use App\ManagementHierarchy;
 use App\Factory;
 use App\Shift;
 use App\Team;
+use App\Support\TeamNames;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
@@ -35,6 +36,8 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
     const DATE_COLUMNS = ['G', 'W', 'X', 'Y', 'Z'];
 
     private array $filters;
+
+    private ?array $teamLabels = null;
 
     /** @param array $filters Optional export filters from the Export Filters dialog — see applyFilters(). Empty means "everyone" (current behavior). */
     public function __construct(array $filters = [])
@@ -145,8 +148,8 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             // instead of the name so the value always round-trips unambiguously, and so
             // it matches the dropdown list built in addDataValidation().
             optional($employee->reportingManager)->employee_no,
-            optional($employee->team)->name,
-            optional($employee->baseTeam)->name,
+            $this->teamLabel($employee->team),
+            $this->teamLabel($employee->baseTeam),
             $employee->employee_status,
             optional($employee->factory)->name,
             $employee->nationality,
@@ -197,6 +200,17 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             // for the editable date columns below.
             ['AI' => NumberFormat::FORMAT_DATE_YYYYMMDD]
         );
+    }
+
+    /** Looked up once per export: which names need their factory code depends on every team, not one row. */
+    private function teamLabel(?Team $team): ?string
+    {
+        if (!$team) {
+            return null;
+        }
+        $this->teamLabels ??= TeamNames::labels();
+
+        return $this->teamLabels[$team->id] ?? $team->name;
     }
 
     private function toExcelDate($date)
@@ -261,7 +275,7 @@ class EmployeesExport implements FromCollection, WithHeadings, WithMapping, Shou
             'B' => Department::where('is_active', true)->orderBy('name')->pluck('name'),
             'C' => Designation::where('is_active', true)->orderBy('name')->pluck('name'),
             'D' => Employee::where('employee_status', 'Active')->orderBy('employee_no')->pluck('employee_no'),
-            'E' => Team::where('is_active', true)->orderBy('name')->pluck('name'),
+            'E' => Team::where('is_active', true)->orderBy('name')->get()->map(fn ($team) => $this->teamLabel($team)),
             'F' => Factory::where('is_active', true)->orderBy('name')->pluck('name'),
             'G' => Country::where('is_active', true)->orderBy('name')->pluck('name'),
             // Codes repeat across factories (unique per factory only); the importer checks the factory.

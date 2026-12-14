@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Repositories\OperationSkillRepository;
+use App\Operation;
 use App\OperationSkill;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +65,19 @@ class OperationSkillController extends Controller
             $record = OperationSkillRepository::createRec($request->all());
             DB::commit();
             return response()->json(['status' => 'success', 'data' => $record->load('operation', 'baseSkill')], 200);
+        } catch (Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);
+        }
+    }
+
+    public function copyFromBaseOperation($operationId)
+    {
+        try {
+            DB::beginTransaction();
+            $added = OperationSkillRepository::copyFromBaseOperation(Operation::findOrFail($operationId));
+            DB::commit();
+            return response()->json(['status' => 'success', 'data' => ['added' => $added]], 200);
         } catch (Exception $e) {
             DB::rollBack();
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);

@@ -30,9 +30,12 @@ class ProductCategorySearchTest extends TestCase
     private function makeCategory(string $name, string $code, string $family, string $group): int
     {
         $groupId = $this->insert('product_groups', ['name' => $group, 'code' => 'G-'.$code]);
-        $familyId = $this->insert('product_families', ['name' => $family, 'code' => 'F-'.$code, 'product_group_id' => $groupId]);
+        $familyId = $this->insert('product_families', ['name' => $family, 'code' => 'F-'.$code]);
+        DB::table('product_group_families')->insert(['product_group_id' => $groupId, 'product_family_id' => $familyId]);
 
-        return $this->insert('product_categories', ['name' => $name, 'code' => $code, 'product_family_id' => $familyId]);
+        return $this->insert('product_categories', [
+            'name' => $name, 'code' => $code, 'product_group_id' => $groupId, 'product_family_id' => $familyId,
+        ]);
     }
 
     private function makeTwoCategories(): array
@@ -55,11 +58,11 @@ class ProductCategorySearchTest extends TestCase
         return ['Authorization' => 'Bearer '.JWTAuth::fromUser(User::find($userId))];
     }
 
-    private function search(array $fieldFilter = [], array $familyFilter = [])
+    private function search(array $fieldFilter = [], array $familyFilter = [], array $groupFilter = [])
     {
         return $this->postJson('/api/v1/novelSearch', [
             'ProductCategory' => $fieldFilter + [
-                'relations' => [['ProductFamily' => $familyFilter]],
+                'relations' => [['ProductFamily' => $familyFilter], ['ProductGroup' => $groupFilter]],
                 'orderby' => 'name:asc',
                 'page' => 1,
                 'per_page' => 20,
@@ -70,31 +73,31 @@ class ProductCategorySearchTest extends TestCase
     public static function searchCases(): array
     {
         return [
-            'name' => [['name' => 'cargo'], []],
-            'code' => [['code' => 'CP-'], []],
-            'product family' => [[], ['name' => 'bottom']],
-            'product group' => [[], ['relations' => [['ProductGroup' => ['name' => 'woven']]]]],
+            'name' => [['name' => 'cargo'], [], []],
+            'code' => [['code' => 'CP-'], [], []],
+            'product family' => [[], ['name' => 'bottom'], []],
+            'product group' => [[], [], ['name' => 'woven']],
         ];
     }
 
     /** @dataProvider searchCases */
-    public function test_returns_only_matching_categories_with_family_and_group(array $fieldFilter, array $familyFilter)
+    public function test_returns_only_matching_categories_with_family_and_group(array $fieldFilter, array $familyFilter, array $groupFilter)
     {
         [, $cargo] = $this->makeTwoCategories();
 
-        $this->search($fieldFilter, $familyFilter)
+        $this->search($fieldFilter, $familyFilter, $groupFilter)
             ->assertStatus(200)
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $cargo)
             ->assertJsonPath('data.0.productFamily.name', 'Bottoms')
-            ->assertJsonPath('data.0.productFamily.product_group.name', 'Wovens');
+            ->assertJsonPath('data.0.productGroup.name', 'Wovens');
     }
 
     public function test_returns_nothing_when_no_group_matches()
     {
         $this->makeTwoCategories();
 
-        $this->search([], ['relations' => [['ProductGroup' => ['name' => 'nowhere']]]])
+        $this->search([], [], ['name' => 'nowhere'])
             ->assertStatus(200)
             ->assertJsonPath('meta.total', 0)
             ->assertJsonCount(0, 'data');

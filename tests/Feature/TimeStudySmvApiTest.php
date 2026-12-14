@@ -6,6 +6,7 @@ use App\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
+use Tests\Support\Teams;
 use Tests\TestCase;
 use Tests\Support\ProductFamilies;
 
@@ -33,7 +34,7 @@ class TimeStudySmvApiTest extends TestCase
         $base = DB::table('base_operations')->insertGetId(['name' => 'Op '.$u, 'code' => 'BO'.$u, 'base_operation_category_id' => $cat, 'created_at' => now(), 'updated_at' => now()]);
         $grade = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$u, 'code' => 'OG'.$u, 'created_at' => now(), 'updated_at' => now()]);
         $group = DB::table('product_groups')->insertGetId(['name' => 'Group '.$u, 'code' => 'PG'.$u, 'created_at' => now(), 'updated_at' => now()]);
-        $pcat = DB::table('product_categories')->insertGetId(['name' => 'PC '.$u, 'code' => 'PC'.$u, 'product_family_id' => ProductFamilies::forGroup($group), 'created_at' => now(), 'updated_at' => now()]);
+        $pcat = DB::table('product_categories')->insertGetId(['name' => 'PC '.$u, 'code' => 'PC'.$u, ...ProductFamilies::placement($group), 'created_at' => now(), 'updated_at' => now()]);
         $mcat = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$u, 'created_at' => now(), 'updated_at' => now()]);
         $machine = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$u, 'code' => 'MT'.$u, 'machine_category_id' => $mcat, 'created_at' => now(), 'updated_at' => now()]);
         $operation = DB::table('operations')->insertGetId([
@@ -57,7 +58,11 @@ class TimeStudySmvApiTest extends TestCase
             ], 'fields' => [], 'counts_in_matrix' => false, 'approval' => 'always', 'allowance_pct' => 14]),
         ]);
 
-        return compact('factory', 'operation', 'employees', 'version');
+        $customer = DB::table('customers')->insertGetId(['description' => 'Customer '.$u, 'code' => 'CU'.$u, 'created_at' => now(), 'updated_at' => now()]);
+        $season = DB::table('seasons')->insertGetId(['name' => 'Season '.$u, 'code' => 'SE'.$u, 'customer_id' => $customer, 'created_at' => now(), 'updated_at' => now()]);
+        $style = DB::table('styles')->insertGetId(['name' => 'Style '.$u, 'style_code' => 'ST'.$u, 'product_category_id' => $pcat, 'customer_id' => $customer, 'season_id' => $season, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        return compact('factory', 'operation', 'employees', 'version', 'style');
     }
 
     private function body(array $c): array
@@ -68,7 +73,7 @@ class TimeStudySmvApiTest extends TestCase
         ];
 
         return [
-            'factory_id' => $c['factory'], 'study_date' => '2026-10-20', 'time_study_type' => 'interview_training', 'operation_id' => $c['operation'],
+            'factory_id' => $c['factory'], 'study_date' => '2026-10-20', 'time_study_type' => 'time_study', 'style_id' => $c['style'], 'operation_id' => $c['operation'],
             'template_version_id' => $c['version'], 'runs' => [$run($c['employees'][0], 100), $run($c['employees'][1], 120)],
         ];
     }
@@ -103,6 +108,20 @@ class TimeStudySmvApiTest extends TestCase
         $this->assertEquals(0.1254, (float) DB::table('operations')->where('id', $c['operation'])->value('smv'));
         $this->postJson("/api/v1/timeStudies/$leadId/applySmv", [], $h)->assertStatus(400)
             ->assertJsonPath('message', fn ($m) => str_contains($m, 'already been applied'));
+    }
+
+    public function testEachOperatorsRunKeepsItsOwnTeam()
+    {
+        $c = $this->context();
+        $h = $this->reviewer($c['factory']);
+        $teams = [Teams::inFactory($c['factory']), Teams::inFactory($c['factory'])];
+        $body = $this->body($c);
+        $body['runs'][0]['team_id'] = $teams[0];
+        $body['runs'][1]['team_id'] = $teams[1];
+
+        $ids = $this->postJson('/api/v1/timeStudies/smvSession', $body, $h)->assertOk()->json('data.study_ids');
+
+        $this->assertSame($teams, DB::table('time_studies')->whereIn('id', $ids)->orderBy('id')->pluck('team_id')->all());
     }
 
     public function testASessionWithoutOperatorsIs400AndSavesNothing()

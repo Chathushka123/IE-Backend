@@ -69,7 +69,7 @@ class OperationCatalog
         $names = [];
         foreach ($idsByField as $field => $ids) {
             if ($field === 'study_type') {
-                $names[$field] = StudyTypes::LABELS;
+                $names[$field] = StudyTypes::conditionLabels();
                 continue;
             }
             [$table, $label] = self::REFERENCES[$field];
@@ -88,11 +88,10 @@ class OperationCatalog
         return DB::table('operations as o')
             ->join('base_operations as bo', 'o.base_operation_id', '=', 'bo.id')
             ->join('product_categories as pc', 'o.product_category_id', '=', 'pc.id')
-            ->join('product_families as pf', 'pc.product_family_id', '=', 'pf.id')
             ->join('machine_types as mt', 'o.machine_type_id', '=', 'mt.id')
             ->selectRaw("o.id as operation, o.code, o.description, bo.name as base_operation_name,
                 o.base_operation_id as base_operation, bo.base_operation_category_id as base_operation_category,
-                o.machine_type_id as machine_type, mt.machine_category_id as machine_category, o.product_category_id as product_category, pc.product_family_id as product_family, pf.product_group_id as product_group");
+                o.machine_type_id as machine_type, mt.machine_category_id as machine_category, o.product_category_id as product_category, pc.product_family_id as product_family, pc.product_group_id as product_group");
     }
 
     private static function present($row): array

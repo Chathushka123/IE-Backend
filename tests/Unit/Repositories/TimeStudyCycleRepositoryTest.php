@@ -50,7 +50,13 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
         $this->actingAsTestUser();
         $c = $this->context();
 
-        $result = Cycles::create($this->cycleInput($c, [0, 1]));
+        $unique = strtoupper(substr(md5(uniqid('', true)), 0, 8));
+        $customer = DB::table('customers')->insertGetId(['description' => 'Customer '.$unique, 'code' => 'CU'.$unique, 'created_at' => now(), 'updated_at' => now()]);
+        $season = DB::table('seasons')->insertGetId(['name' => 'Season '.$unique, 'code' => 'SE'.$unique, 'customer_id' => $customer, 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('operations')->where('id', $c['operations'][0])->value('product_category_id');
+        $style = DB::table('styles')->insertGetId(['name' => 'Style '.$unique, 'style_code' => 'ST'.$unique, 'product_category_id' => $categoryId, 'customer_id' => $customer, 'season_id' => $season, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        $result = Cycles::create(['time_study_type' => 'time_study', 'style_id' => $style] + $this->cycleInput($c, [0, 1]));
 
         $rows = DB::table('time_studies')->whereIn('id', array_column($result['studies'], 'id'))->get();
         $this->assertTrue($rows->every(fn ($r) => (bool) $r->counts_in_matrix && $r->purpose === 'perf'));
@@ -123,7 +129,7 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context(['layout' => ['operations_per_operator' => 'combined']]);
-        $plan = Plans::create(['name' => 'Cycle plan', 'factory_id' => $c['factory'], 'template_id' => $c['templateId'], 'time_study_type' => 'interview_training',
+        $plan = Plans::create(['name' => 'Cycle plan', 'factory_id' => $c['factory'], 'template_id' => $c['templateId'], 'time_study_type' => 'tc_operation',
             'pairs' => [['operation_id' => $c['operations'][0], 'employee_id' => $c['employee']], ['operation_id' => $c['operations'][1], 'employee_id' => $c['employee']]]]);
         $plan = Plans::activate($plan['id']);
         $input = $this->cycleInput($c, [0, 1]);
@@ -143,7 +149,7 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context(['layout' => ['operations_per_operator' => 'combined']]);
-        $plan = Plans::create(['name' => 'Cycle plan', 'factory_id' => $c['factory'], 'template_id' => $c['templateId'], 'time_study_type' => 'interview_training',
+        $plan = Plans::create(['name' => 'Cycle plan', 'factory_id' => $c['factory'], 'template_id' => $c['templateId'], 'time_study_type' => 'tc_operation',
             'pairs' => [['operation_id' => $c['operations'][0], 'employee_id' => $c['employee']], ['operation_id' => $c['operations'][1], 'employee_id' => $c['employee']]]]);
         $plan = Plans::activate($plan['id']);
         Plans::claim($plan['id'], $plan['items'][1]['id']);
@@ -168,7 +174,7 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
         $this->actingAsTestUser();
         $c = $this->context();
         $study = $this->cycleInput($c, [0])['operations'][0] + [
-            'factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training', 'employee_id' => $c['employee'],
+            'factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation', 'employee_id' => $c['employee'],
         ];
 
         $saved = TimeStudyRepository::createRec($study + ['cycle_group_id' => '11111111-1111-1111-1111-111111111111', 'cycle_position' => 3]);
@@ -181,7 +187,7 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
     {
         $this->actingAsTestUser();
         $c = $this->context();
-        $study = $this->cycleInput($c, [0])['operations'][0] + ['factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training', 'employee_id' => $c['employee']];
+        $study = $this->cycleInput($c, [0])['operations'][0] + ['factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation', 'employee_id' => $c['employee']];
 
         $saved = TimeStudyRepository::createRec($study);
 
@@ -218,7 +224,7 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
         }
 
         return [
-            'factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training',
+            'factory_id' => $c['factory'], 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation',
             'employee_id' => $c['employee'], 'operations' => $operations,
         ];
     }
@@ -231,7 +237,7 @@ class TimeStudyCycleRepositoryTest extends RepositoryTestCase
         $baseCategoryId = DB::table('base_operation_categories')->insertGetId(['name' => 'Cat '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
 

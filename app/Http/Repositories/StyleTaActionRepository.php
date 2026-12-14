@@ -45,6 +45,11 @@ class StyleTaActionRepository
     if (empty($rec['sequence'])) {
       $rec['sequence'] = self::nextSequence((int) $rec['style_id'], $rec['phase']);
     }
+    $standard = self::standardCritical($rec['ta_template_action_id'] ?? null);
+    $rec['is_critical'] = isset($rec['is_critical'])
+      ? filter_var($rec['is_critical'], FILTER_VALIDATE_BOOLEAN)
+      : (bool) $standard;
+    $rec['is_critical_overridden'] = $standard !== null && $rec['is_critical'] !== $standard;
     try {
       $model = StyleTaAction::create($rec);
     } catch (Exception $e) {
@@ -67,6 +72,8 @@ class StyleTaActionRepository
     if (isset($rec['phase']) && $rec['phase'] !== $model->phase && !array_key_exists('sequence', $rec)) {
       $rec['sequence'] = self::nextSequence((int) $model->style_id, $rec['phase']);
     }
+    // Only a request that names it may change the mark; hydrate() would otherwise make every update look like one.
+    $setsCritical = array_key_exists('is_critical', $rec);
     Utilities::hydrate($model, $rec);
     $validator = Validator::make(
       $rec,
@@ -75,6 +82,14 @@ class StyleTaActionRepository
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);
+    }
+    if ($setsCritical) {
+      $rec['is_critical'] = filter_var($rec['is_critical'], FILTER_VALIDATE_BOOLEAN);
+      // Re-sending the current value must not detach the action from the standard list.
+      if ($rec['is_critical'] !== $model->is_critical) {
+        $standard = self::standardCritical($rec['ta_template_action_id']);
+        $rec['is_critical_overridden'] = $standard !== null && $rec['is_critical'] !== $standard;
+      }
     }
     try {
       $model->update($rec);
@@ -128,6 +143,7 @@ class StyleTaActionRepository
         'name' => $template->name,
         'designation_id' => $template->designation_id,
         'process_time' => $template->process_time,
+        'is_critical' => $template->is_critical,
       ]);
       $created++;
     }
@@ -166,6 +182,8 @@ class StyleTaActionRepository
         'designation_id' => $action->designation_id,
         'employee_id' => $action->employee_id,
         'process_time' => $action->process_time,
+        'is_critical' => $action->is_critical,
+        'is_critical_overridden' => $action->is_critical_overridden,
         'remarks' => $action->remarks,
       ]);
     }
@@ -456,6 +474,10 @@ class StyleTaActionRepository
         $rec[$column] = $value;
       }
     }
+    $critical = TaTemplateActionRepository::parseYesNo($row['is_critical'] ?? null, 'Critical');
+    if ($critical !== null) {
+      $rec['is_critical'] = $critical;
+    }
     foreach (['planned_date' => 'Planned Date', 'actual_date' => 'Actual Date'] as $column => $label) {
       $date = Utilities::parseImportDate($row[$column] ?? null, $label);
       if ($date !== null) {
@@ -477,6 +499,14 @@ class StyleTaActionRepository
     return $e->getMessage();
   }
 
+  /** The standard action's critical mark; null for a custom action, which has nothing to follow. */
+  private static function standardCritical($templateId): ?bool
+  {
+    $template = $templateId ? TaTemplateAction::find($templateId) : null;
+
+    return $template ? (bool) $template->is_critical : null;
+  }
+
   private static function nextSequence(int $styleId, string $phase): int
   {
     return (int) StyleTaAction::where('style_id', $styleId)->where('phase', $phase)->max('sequence') + 1;
@@ -495,6 +525,11 @@ class StyleTaActionRepository
         $rec[$key] = null;
       }
     }
+    // The column is not nullable, and whether it was overridden is worked out here, never taken from the client.
+    if (array_key_exists('is_critical', $rec) && ($rec['is_critical'] === null || $rec['is_critical'] === '')) {
+      unset($rec['is_critical']);
+    }
+    unset($rec['is_critical_overridden']);
 
     return $rec;
   }

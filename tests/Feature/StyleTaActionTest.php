@@ -67,7 +67,7 @@ class StyleTaActionTest extends TestCase
         ]);
         $categoryId = DB::table('product_categories')->insertGetId([
             'name' => 'T-Shirts'.$unique, 'code' => 'TS'.$unique,
-            'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now(),
+            ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now(),
         ]);
         $customerId = DB::table('customers')->insertGetId([
             'description' => 'Decathlon'.$unique, 'code' => 'DC'.$unique, 'created_at' => now(), 'updated_at' => now(),
@@ -713,6 +713,218 @@ class StyleTaActionTest extends TestCase
         $master->assertStatus(200)->assertHeader('content-disposition');
         $style->assertStatus(200)->assertHeader('content-disposition');
         $this->assertStringContainsString('.xlsx', $style->headers->get('content-disposition'));
+    }
+
+    // ── Critical mark ────────────────────────────────────────────────────────
+
+    /** A standard action plus the style action copied from it, created through the API. */
+    private function appliedStandardAction(int $styleId, array $headers, bool $critical, string $name = 'Trim Approval'): array
+    {
+        $templateId = $this->withHeaders($headers)->postJson('/api/v1/taTemplateActions', [
+            'phase' => 'Development', 'name' => $name, 'is_critical' => $critical,
+        ])->assertStatus(200)->json('data.id');
+        $this->withHeaders($headers)->postJson('/api/v1/styleTaActions/applyTemplate', [
+            'style_id' => $styleId, 'template_ids' => [$templateId],
+        ])->assertStatus(200);
+        $actionId = DB::table('style_ta_actions')->where('style_id', $styleId)->where('ta_template_action_id', $templateId)->value('id');
+
+        return [$templateId, $actionId];
+    }
+
+    /** Saves through the API with the row's current concurrency stamp. */
+    private function save(string $resource, string $table, int $id, array $changes, array $headers)
+    {
+        return $this->withHeaders($headers)->putJson("/api/v1/{$resource}/{$id}", array_merge($changes, [
+            'updated_at' => DB::table($table)->where('id', $id)->value('updated_at'),
+        ]))->assertStatus(200);
+    }
+
+    private function saveStyleAction(int $id, array $changes, array $headers)
+    {
+        return $this->save('styleTaActions', 'style_ta_actions', $id, $changes, $headers);
+    }
+
+    private function saveMasterAction(int $id, array $changes, array $headers)
+    {
+        return $this->save('taTemplateActions', 'ta_template_actions', $id, $changes, $headers);
+    }
+
+    private function assertMark(int $actionId, bool $critical, bool $overridden): void
+    {
+        $row = DB::table('style_ta_actions')->find($actionId);
+        $this->assertSame(
+            ['is_critical' => $critical, 'is_critical_overridden' => $overridden],
+            ['is_critical' => (bool) $row->is_critical, 'is_critical_overridden' => (bool) $row->is_critical_overridden]
+        );
+    }
+
+    public function testAStandardActionIsNotCriticalUnlessMarked()
+    {
+        $this->withHeaders($this->authHeaders())->postJson('/api/v1/taTemplateActions', ['phase' => 'Development', 'name' => 'Plain'])
+            ->assertStatus(200)->assertJson(['data' => ['is_critical' => false]]);
+    }
+
+    public function testAStyleInheritsTheCriticalMarkFromTheStandardList()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+
+        [, $critical] = $this->appliedStandardAction($styleId, $headers, true, 'Critical One');
+        [, $normal] = $this->appliedStandardAction($styleId, $headers, false, 'Normal One');
+
+        $this->assertMark($critical, true, false);
+        $this->assertMark($normal, false, false);
+    }
+
+    public function testMarkingTheStandardActionReachesStylesAlreadySetUp()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, false);
+
+        $this->saveMasterAction($templateId, ['is_critical' => true], $headers);
+        $this->assertMark($actionId, true, false);
+
+        $this->saveMasterAction($templateId, ['is_critical' => false], $headers);
+        $this->assertMark($actionId, false, false);
+    }
+
+    public function testUnmarkingOnAStyleSurvivesLaterStandardListChanges()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, true);
+
+        $this->saveStyleAction($actionId, ['is_critical' => false], $headers);
+        $this->assertMark($actionId, false, true);
+
+        $this->saveMasterAction($templateId, ['is_critical' => false], $headers);
+        $this->saveMasterAction($templateId, ['is_critical' => true], $headers);
+        $this->assertMark($actionId, false, true);
+    }
+
+    public function testMarkingANonCriticalActionOnAStyleSurvivesLaterStandardListChanges()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, false);
+
+        $this->saveStyleAction($actionId, ['is_critical' => true], $headers);
+        $this->saveMasterAction($templateId, ['is_critical' => true], $headers);
+        $this->saveMasterAction($templateId, ['is_critical' => false], $headers);
+
+        $this->assertMark($actionId, true, true);
+    }
+
+    public function testPuttingAStyleBackToTheStandardMarkMakesItFollowAgain()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, true);
+
+        $this->saveStyleAction($actionId, ['is_critical' => false], $headers);
+        $this->saveStyleAction($actionId, ['is_critical' => true], $headers);
+        $this->assertMark($actionId, true, false);
+
+        $this->saveMasterAction($templateId, ['is_critical' => false], $headers);
+        $this->assertMark($actionId, false, false);
+    }
+
+    public function testSavingOtherFieldsOrResendingTheSameMarkDoesNotDetachTheAction()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, true);
+
+        $this->saveStyleAction($actionId, ['remarks' => 'Chased'], $headers);
+        $this->saveStyleAction($actionId, ['is_critical' => true, 'is_critical_overridden' => true], $headers);
+        $this->saveStyleAction($actionId, ['is_critical' => null], $headers);
+        $this->assertMark($actionId, true, false);
+
+        $this->saveMasterAction($templateId, ['process_time' => '3'], $headers);
+        $this->assertMark($actionId, true, false);
+    }
+
+    public function testACustomActionCanBeMarkedAndUnmarked()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+
+        $actionId = $this->withHeaders($headers)->postJson('/api/v1/styleTaActions', [
+            'style_id' => $styleId, 'phase' => 'Development', 'name' => 'Customer Visit', 'is_critical' => true,
+        ])->assertStatus(200)->json('data.id');
+        $this->assertMark($actionId, true, false);
+
+        $this->saveStyleAction($actionId, ['is_critical' => false], $headers);
+        $this->assertMark($actionId, false, false);
+    }
+
+    public function testDeletingTheStandardActionLeavesTheStyleMarkInPlace()
+    {
+        $styleId = $this->makeStyle();
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, true);
+
+        $this->withHeaders($headers)->postJson('/api/v1/masterDetails', ['TaTemplateAction' => ['DEL' => [$templateId]]])->assertStatus(200);
+
+        $this->assertMark($actionId, true, false);
+    }
+
+    public function testDuplicatingAStyleCopiesTheMarkAndWhetherItWasSetByHand()
+    {
+        $source = $this->makeStyle();
+        $target = $this->makeStyle();
+        $actionId = $this->makeStyleAction($source, ['name' => 'Hand Marked', 'is_critical' => true, 'is_critical_overridden' => true]);
+
+        $this->actingAsUser();
+        StyleTaActionRepository::copyToStyle($source, $target, [$actionId]);
+
+        $this->assertDatabaseHas('style_ta_actions', [
+            'style_id' => $target, 'name' => 'Hand Marked', 'is_critical' => true, 'is_critical_overridden' => true,
+        ]);
+    }
+
+    public function testImportsReadTheCriticalColumnAndLeaveBlanksAlone()
+    {
+        $styleId = $this->makeStyle();
+        $styleName = DB::table('styles')->where('id', $styleId)->value('name');
+        $headers = $this->authHeadersForStyle($styleId);
+        [$templateId, $actionId] = $this->appliedStandardAction($styleId, $headers, false);
+        $row = ['phase' => 'Development', 'name' => 'Trim Approval'];
+
+        $this->withHeaders($headers)->postJson('/api/v1/taTemplateActions/import', ['rows' => [$row + ['is_critical' => 'Yes']]])
+            ->assertStatus(200)->assertJson(['data' => ['updated' => 1, 'failed' => []]]);
+        $this->assertMark($actionId, true, false);
+
+        $this->withHeaders($headers)->postJson('/api/v1/styleTaActions/import', ['rows' => [$row + ['style' => $styleName, 'is_critical' => '']]])
+            ->assertStatus(200);
+        $this->assertMark($actionId, true, false);
+
+        $this->withHeaders($headers)->postJson('/api/v1/styleTaActions/import', ['rows' => [$row + ['style' => $styleName, 'is_critical' => 'No']]])
+            ->assertStatus(200)->assertJson(['data' => ['updated' => 1, 'failed' => []]]);
+        $this->assertMark($actionId, false, true);
+        $this->assertDatabaseHas('ta_template_actions', ['id' => $templateId, 'is_critical' => true]);
+
+        $bad = $this->withHeaders($headers)->postJson('/api/v1/styleTaActions/import', ['rows' => [$row + ['style' => $styleName, 'is_critical' => 'maybe']]]);
+        $this->assertStringContainsString('Critical', $bad->json('data.failed.0.error'));
+    }
+
+    public function testExportsCarryTheCriticalColumnNextToProcessTime()
+    {
+        $styleId = $this->makeStyle();
+        $this->makeStyleAction($styleId, ['is_critical' => true, 'planned_date' => '2026-12-01']);
+        $this->actingAsUser();
+
+        $style = new \App\Exports\StyleTaActionsExport(['style_id' => [$styleId]]);
+        $row = array_combine($style->headings(), $style->map(\App\StyleTaAction::where('style_id', $styleId)->first()));
+        $this->assertSame('Yes', $row['Critical']);
+        // The date formats are addressed by column letter, so they must have moved with the headings.
+        $dateColumns = array_map(fn ($letter) => $style->headings()[ord($letter) - ord('A')], array_keys($style->columnFormats()));
+        $this->assertSame(['Planned Date', 'Actual Date'], $dateColumns);
+
+        $master = new \App\Exports\TaTemplateActionsExport();
+        $first = array_combine($master->headings(), $master->map(\App\TaTemplateAction::first()));
+        $this->assertSame('No', $first['Critical']);
     }
 
     // ── Copying when a style is duplicated ───────────────────────────────────

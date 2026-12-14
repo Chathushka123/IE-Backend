@@ -96,6 +96,7 @@ Route::prefix('v1')->group(function () {
         Route::get('operationSkills/byOperation/{operationId}', 'Api\OperationSkillController@getByOperation')->name('operationSkills.byOperation');
         Route::get('operationSkills/bySkill/{skillId}', 'Api\OperationSkillController@getBySkill')->name('operationSkills.bySkill');
         Route::post('operationSkills', 'Api\OperationSkillController@store')->name('operationSkills.store');
+        Route::post('operationSkills/copyFromBaseOperation/{operationId}', 'Api\OperationSkillController@copyFromBaseOperation')->name('operationSkills.copyFromBaseOperation');
         Route::put('operationSkills/{id}', 'Api\OperationSkillController@update')->name('operationSkills.update');
 
         // Style Operations — specific paths must come before {id} wildcard
@@ -117,6 +118,8 @@ Route::prefix('v1')->group(function () {
         Route::get('timeStudies/byOperation/{operationId}', 'Api\TimeStudyController@getByOperation')->name('timeStudies.byOperation');
         Route::get('timeStudies/export', 'Api\TimeStudyController@export')->name('timeStudies.export');
         Route::get('timeStudies/cycleReport', 'Api\TimeStudyController@cycleReport')->name('timeStudies.cycleReport');
+        Route::get('timeStudies/lineTimings', 'Api\TimeStudyController@lineTimings')->name('timeStudies.lineTimings');
+        Route::get('timeStudies/skillProgress', 'Api\TimeStudyController@skillProgress')->name('timeStudies.skillProgress');
         Route::get('timeStudies/dashboard', 'Api\TimeStudyController@dashboard')->name('timeStudies.dashboard');
         Route::get('timeStudies/skillMatrix', 'Api\TimeStudyController@skillMatrix')->name('timeStudies.skillMatrix');
         Route::get('timeStudies/skillMatrix/cell', 'Api\TimeStudyController@skillMatrixCell')->name('timeStudies.skillMatrixCell');

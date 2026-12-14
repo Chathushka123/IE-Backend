@@ -6,10 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Middle level of the product hierarchy: ProductGroup -> ProductFamily -> ProductCategory.
+ * Middle level of the product hierarchy: ProductGroup <-> ProductFamily -> ProductCategory.
  * (The UI calls a ProductCategory a "Product Silhouette".)
- * ADR: strict tree (a family belongs to exactly one group) rather than many-to-many, so a category's
- * group is unambiguous and reports/scope matching never double-count.
+ * A family can be in many groups. A category picks one of its family's groups, so its group stays
+ * unambiguous and reports/scope matching never double-count.
  */
 class ProductFamily extends Model
 {
@@ -30,13 +30,12 @@ class ProductFamily extends Model
     protected $fillable = [
         'name',
         'code',
-        'product_group_id',
         'is_active',
     ];
 
-    public function productGroup()
+    public function productGroups()
     {
-        return $this->belongsTo(ProductGroup::class, 'product_group_id');
+        return $this->belongsToMany(ProductGroup::class, 'product_group_families', 'product_family_id', 'product_group_id');
     }
 
     public function productCategories()

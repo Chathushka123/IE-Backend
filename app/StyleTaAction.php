@@ -34,6 +34,8 @@ class StyleTaAction extends Model
         'designation_id',
         'employee_id',
         'process_time',
+        'is_critical',
+        'is_critical_overridden',
         'planned_date',
         'actual_date',
         'remarks',
@@ -41,6 +43,8 @@ class StyleTaAction extends Model
 
     protected $casts = [
         'sequence' => 'integer',
+        'is_critical' => 'boolean',
+        'is_critical_overridden' => 'boolean',
         'planned_date' => 'date:Y-m-d',
         'actual_date' => 'date:Y-m-d',
     ];

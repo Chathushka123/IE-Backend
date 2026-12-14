@@ -408,12 +408,23 @@ class TimeStudySmvSessionRepositoryTest extends RepositoryTestCase
         $this->assertSame(0, DB::table('operation_smv_history')->count());
     }
 
+    public function testATrainingCenterStudyCannotEstablishAnSmv()
+    {
+        $this->actingAsTestUser();
+        $ctx = $this->context();
+
+        $this->expectException(GeneralException::class);
+        $this->expectExceptionMessage('time study type is invalid');
+
+        Session::create($this->payload($ctx, [$this->operatorRun($ctx['employees'][0], 100)], ['time_study_type' => 'tc_operation']));
+    }
+
     public function testAPerformanceStudyHasNoSmvProposal()
     {
         $this->actingAsTestUser();
         $ctx = $this->context();
         $studyId = DB::table('time_studies')->insertGetId([
-            'factory_id' => $ctx['factory'], 'study_date' => '2026-10-20', 'time_study_type' => 'interview_training',
+            'factory_id' => $ctx['factory'], 'study_date' => '2026-10-20', 'time_study_type' => 'tc_operation',
             'operation_id' => $ctx['operation'], 'employee_id' => $ctx['employees'][0], 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -441,7 +452,7 @@ class TimeStudySmvSessionRepositoryTest extends RepositoryTestCase
         return $overrides + [
             'factory_id' => $ctx['factory'],
             'study_date' => '2026-10-20',
-            'time_study_type' => $ctx['style'] ? 'production_floor' : 'interview_training',
+            'time_study_type' => 'time_study',
             'operation_id' => $ctx['operation'],
             'style_id' => $ctx['style'],
             'template_version_id' => $ctx['version'],
@@ -481,7 +492,7 @@ class TimeStudySmvSessionRepositoryTest extends RepositoryTestCase
         $baseOperationId = DB::table('base_operations')->insertGetId(['name' => 'Op '.$unique, 'code' => 'BO'.$unique, 'base_operation_category_id' => $baseCategoryId, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
         $operation = DB::table('operations')->insertGetId([
@@ -500,12 +511,12 @@ class TimeStudySmvSessionRepositoryTest extends RepositoryTestCase
         // Names come from first + last name: the first two operators are "Jane Doe" and "Joan Doe".
         DB::table('employees')->where('id', $employees[1])->update(['first_name' => 'Jane']);
 
-        $style = null;
+        // An SMV study is always of a style; only `with_style` gives that style its own SMV for the operation.
         $styleOperation = null;
+        $customerId = DB::table('customers')->insertGetId(['description' => 'Customer '.$unique, 'code' => 'CU'.$unique, 'created_at' => now(), 'updated_at' => now()]);
+        $seasonId = DB::table('seasons')->insertGetId(['name' => 'Season '.$unique, 'code' => 'SE'.$unique, 'customer_id' => $customerId, 'created_at' => now(), 'updated_at' => now()]);
+        $style = DB::table('styles')->insertGetId(['name' => 'Style '.$unique, 'style_code' => 'ST'.$unique, 'product_category_id' => $categoryId, 'customer_id' => $customerId, 'season_id' => $seasonId, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         if (isset($o['with_style'])) {
-            $customerId = DB::table('customers')->insertGetId(['description' => 'Customer '.$unique, 'code' => 'CU'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-            $seasonId = DB::table('seasons')->insertGetId(['name' => 'Season '.$unique, 'code' => 'SE'.$unique, 'customer_id' => $customerId, 'created_at' => now(), 'updated_at' => now()]);
-            $style = DB::table('styles')->insertGetId(['name' => 'Style '.$unique, 'style_code' => 'ST'.$unique, 'product_category_id' => $categoryId, 'customer_id' => $customerId, 'season_id' => $seasonId, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $styleOperation = DB::table('style_operations')->insertGetId(['style_id' => $style, 'operation_id' => $operation, 'sequence_no' => 1, 'smv' => $o['with_style'], 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         }
 

@@ -19,7 +19,7 @@ class StyleRepositoryTest extends RepositoryTestCase
     {
         $unique = strtoupper(substr(md5($suffix.uniqid()), 0, 6));
         $groupId = ProductGroup::create(['name' => 'Knits'.$suffix, 'code' => 'KN'.$unique])->id;
-        $categoryId = ProductCategory::create(['name' => 'T-Shirts'.$suffix, 'code' => 'TS'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId)])->id;
+        $categoryId = ProductCategory::create(['name' => 'T-Shirts'.$suffix, 'code' => 'TS'.$unique, ...ProductFamilies::placement($groupId)])->id;
         $customerId = Customer::create(['description' => 'Decathlon'.$suffix, 'code' => 'DC'.$unique])->id;
         $seasonId = Season::create(['name' => 'Summer 27', 'code' => 'SU'.$unique, 'customer_id' => $customerId])->id;
 

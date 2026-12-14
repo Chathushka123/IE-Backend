@@ -559,8 +559,9 @@ class DemoDatasetBuilder
     {
         $operation = $this->operations[$pair['operation']];
         $style = $this->styleFor($pair);
-        $type = $style !== null && $this->chance(0.6) ? 'production_floor' : 'interview_training';
-        $styleId = $type === 'production_floor' ? $style : ($this->chance(0.3) ? $style : null);
+        // Mostly production time studies, which feed the skill matrix; the rest training center ones.
+        $type = $style !== null && $this->chance(0.85) ? 'time_study' : 'tc_operation';
+        $styleId = $type === 'time_study' ? $style : ($this->chance(0.3) ? $style : null);
 
         $resolved = $this->resolve($pair['operation'], $type);
         $active = $resolved['chosen'] ?? $resolved['fallback'];
@@ -756,9 +757,10 @@ class DemoDatasetBuilder
             $operators = array_slice($this->shuffle($team['operators']), 0, mt_rand(3, 5));
             $category = $this->operations[$operationId]['category'];
             $style = collect($this->styles)->first(fn ($s) => $s['category'] === $category && in_array($this->factory['AXN2'], $s['factories'], true));
-            $styleId = $outcomes[$i] === 'approve_style' && $style ? $style['id'] : null;
-            $template = Templates::resolve($operationId, 'smv', 'interview_training')['chosen'] ?? null;
-            if ($template === null) {
+            // An SMV study is a production one, so it is always of a style; the reviewer picks which SMV to change.
+            $styleId = $style['id'] ?? null;
+            $template = Templates::resolve($operationId, 'smv', 'time_study')['chosen'] ?? null;
+            if ($template === null || $styleId === null) {
                 continue;
             }
 
@@ -784,7 +786,7 @@ class DemoDatasetBuilder
             try {
                 $session = TimeStudySmvSessionRepository::create([
                     'factory_id' => $this->factory['AXN2'], 'study_date' => $this->today->copy()->subDays(mt_rand(3, 40))->toDateString(),
-                    'time_study_type' => $styleId ? 'production_floor' : 'interview_training', 'operation_id' => $operationId, 'style_id' => $styleId,
+                    'time_study_type' => 'time_study', 'operation_id' => $operationId, 'style_id' => $styleId,
                     'conducted_by_id' => $this->reviewers[$i % count($this->reviewers)], 'template_version_id' => $template['version_id'],
                     'field_values' => [], 'runs' => $runs,
                 ]);
@@ -880,7 +882,7 @@ class DemoDatasetBuilder
         }
         $plan = Plans::create([
             'name' => 'Tee line, neck to hem (week 44)', 'factory_id' => $this->factory['AXN2'], 'template_id' => $this->templateIds['sewing'],
-            'time_study_type' => 'interview_training', 'target_per_pair' => 2, 'pairs' => $pairs,
+            'time_study_type' => 'tc_operation', 'target_per_pair' => 2, 'pairs' => $pairs,
         ]);
         $plan = Plans::activate($plan['id']);
 
@@ -907,7 +909,7 @@ class DemoDatasetBuilder
         $poloOperations = array_slice($this->operationsByCategory['Polo tee'], 1, 3);
         Plans::create([
             'name' => 'Polo collar and placket (draft)', 'factory_id' => $this->factory['AXN2'], 'template_id' => $this->templateIds['floor'],
-            'time_study_type' => 'production_floor', 'style_id' => $style['id'], 'target_per_pair' => 1,
+            'time_study_type' => 'time_study', 'style_id' => $style['id'], 'target_per_pair' => 1,
             'pairs' => [
                 ['operation_id' => $poloOperations[0], 'employee_id' => $poloOperators[0]],
                 ['operation_id' => $poloOperations[0], 'employee_id' => $poloOperators[1]],
@@ -929,7 +931,7 @@ class DemoDatasetBuilder
         $active = ['version_id' => $template['version_id'], 'definition' => $template['definition']];
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
-            $payload = $this->studyPayload($pair, $operation, $date, 'interview_training', null, $active, false, $this->rand(58, 88), $this->effectiveSmv($item['operation_id'], null), $conductor, $attempt);
+            $payload = $this->studyPayload($pair, $operation, $date, 'tc_operation', null, $active, false, $this->rand(58, 88), $this->effectiveSmv($item['operation_id'], null), $conductor, $attempt);
             $payload['time_study_plan_item_id'] = $item['id'];
             try {
                 $study = TimeStudyRepository::createRec($payload);
@@ -976,7 +978,7 @@ class DemoDatasetBuilder
         }
         $plan = Plans::create([
             'name' => 'Neck and shoulder stations (cycles)', 'factory_id' => $this->factory['AXN2'], 'template_id' => $this->templateIds['station'],
-            'time_study_type' => 'interview_training', 'target_per_pair' => 1, 'pairs' => $pairs,
+            'time_study_type' => 'tc_operation', 'target_per_pair' => 1, 'pairs' => $pairs,
         ]);
         $plan = Plans::activate($plan['id']);
         $firstOperatorItems = array_values(array_filter($plan['items'], fn ($i) => $i['employee']['id'] === $operators[3]));
@@ -1017,7 +1019,7 @@ class DemoDatasetBuilder
 
         try {
             $result = Cycles::create([
-                'factory_id' => $this->factory['AXN2'], 'study_date' => $date->toDateString(), 'time_study_type' => 'interview_training',
+                'factory_id' => $this->factory['AXN2'], 'study_date' => $date->toDateString(), 'time_study_type' => 'tc_operation',
                 'employee_id' => $employeeId, 'conducted_by_id' => $this->reviewers[mt_rand(0, count($this->reviewers) - 1)], 'operations' => $operations,
             ]);
         } catch (GeneralException $e) {

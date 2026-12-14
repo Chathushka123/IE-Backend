@@ -3,6 +3,7 @@
 namespace App\Http\Repositories;
 
 use Carbon\Carbon;
+use App\Support\TeamNames;
 use Illuminate\Support\Facades\DB;
 use App\Support\FactoryContext;
 use App\Support\RequestTimezone;
@@ -92,14 +93,20 @@ class EmployeeDashboardRepository
 
     private static function getByDimension(string $table, string $fk): array
     {
-        return self::employeesQuery()
+        $rows = self::employeesQuery()
             ->join($table, "employees.{$fk}", '=', "{$table}.id")
-            ->select("{$table}.name as label", DB::raw('COUNT(*) as count'))
+            ->select("{$table}.id as dimension_id", "{$table}.name as label", DB::raw('COUNT(*) as count'))
             ->whereNotNull("employees.{$fk}")
             ->groupBy("{$table}.id", "{$table}.name")
             ->orderByDesc('count')
-            ->get()
-            ->toArray();
+            ->get();
+
+        // Two factories' teams of one name would otherwise read as the same bar twice.
+        $names = $table === 'teams' ? TeamNames::labels() : [];
+
+        return $rows->map(function ($row) use ($names) {
+            return (object) ['label' => $names[$row->dimension_id] ?? $row->label, 'count' => $row->count];
+        })->all();
     }
 
     private static function getByDesignation(): array

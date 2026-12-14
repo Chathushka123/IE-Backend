@@ -6,6 +6,7 @@ use App\ProductCategory;
 use Illuminate\Support\Facades\Validator;
 use Exception;
 
+use App\Http\Validators\ProductCategoryCommonValidator;
 use App\Http\Validators\ProductCategoryCreateValidator;
 use App\Http\Validators\ProductCategoryUpdateValidator;
 
@@ -15,7 +16,8 @@ class ProductCategoryRepository
   {
     $validator = Validator::make(
       $rec,
-      ProductCategoryCreateValidator::getCreateRules()
+      ProductCategoryCreateValidator::getCreateRules($rec['product_family_id'] ?? null),
+      ProductCategoryCommonValidator::getMessages()
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);
@@ -39,7 +41,8 @@ class ProductCategoryRepository
     Utilities::hydrate($model, $rec);
     $validator = Validator::make(
       $rec,
-      ProductCategoryUpdateValidator::getUpdateRules($model_id)
+      ProductCategoryUpdateValidator::getUpdateRules($model_id, $rec['product_family_id'] ?? null),
+      ProductCategoryCommonValidator::getMessages()
     );
     if ($validator->fails()) {
       Utilities::extractError($validator);

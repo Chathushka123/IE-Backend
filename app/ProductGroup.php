@@ -29,6 +29,6 @@ class ProductGroup extends Model
 
     public function productFamilies()
     {
-        return $this->hasMany(ProductFamily::class, 'product_group_id');
+        return $this->belongsToMany(ProductFamily::class, 'product_group_families', 'product_group_id', 'product_family_id');
     }
 }

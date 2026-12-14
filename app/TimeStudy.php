@@ -34,6 +34,7 @@ class TimeStudy extends Model
         'operation_id',
         'style_id',
         'employee_id',
+        'team_id',
         'conducted_by_id',
         'template_version_id',
         'template_overridden',
@@ -104,6 +105,11 @@ class TimeStudy extends Model
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id');
+    }
+
+    public function team()
+    {
+        return $this->belongsTo(Team::class, 'team_id');
     }
 
     public function conductedBy()

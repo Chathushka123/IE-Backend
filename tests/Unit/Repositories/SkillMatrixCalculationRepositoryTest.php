@@ -163,7 +163,7 @@ class SkillMatrixCalculationRepositoryTest extends RepositoryTestCase
         $productCategoryId = DB::table('product_categories')->insertGetId([
             'name' => 'T-Shirts '.$unique,
             'code' => 'TS'.$unique,
-            'product_family_id' => ProductFamilies::forGroup($productGroupId),
+            ...ProductFamilies::placement($productGroupId),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -198,7 +198,7 @@ class SkillMatrixCalculationRepositoryTest extends RepositoryTestCase
         DB::table('time_studies')->insert($extra + [
             'factory_id' => $factoryId,
             'study_date' => '2026-01-01',
-            'time_study_type' => 'production_floor',
+            'time_study_type' => 'time_study',
             'operation_id' => $operationId,
             'employee_id' => $employeeId,
             'efficiency_pct' => $efficiencyPct,

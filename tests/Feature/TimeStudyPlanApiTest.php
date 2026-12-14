@@ -41,7 +41,7 @@ class TimeStudyPlanApiTest extends TestCase
         $baseOperationId = DB::table('base_operations')->insertGetId(['name' => 'Op '.$unique, 'code' => 'BO'.$unique, 'base_operation_category_id' => $baseCategoryId, 'created_at' => now(), 'updated_at' => now()]);
         $gradeId = DB::table('operation_grades')->insertGetId(['name' => 'Grade '.$unique, 'code' => 'OG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $groupId = DB::table('product_groups')->insertGetId(['name' => 'Group '.$unique, 'code' => 'PG'.$unique, 'created_at' => now(), 'updated_at' => now()]);
-        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, 'product_family_id' => ProductFamilies::forGroup($groupId), 'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('product_categories')->insertGetId(['name' => 'Category '.$unique, 'code' => 'PC'.$unique, ...ProductFamilies::placement($groupId), 'created_at' => now(), 'updated_at' => now()]);
         $machineCategoryId = DB::table('machine_categories')->insertGetId(['name' => 'MC '.$unique, 'created_at' => now(), 'updated_at' => now()]);
         $machineId = DB::table('machine_types')->insertGetId(['name' => 'Machine '.$unique, 'code' => 'MT'.$unique, 'machine_category_id' => $machineCategoryId, 'created_at' => now(), 'updated_at' => now()]);
         $operationId = DB::table('operations')->insertGetId([
@@ -100,7 +100,7 @@ class TimeStudyPlanApiTest extends TestCase
         $f = $this->fixtures($factoryId, $h);
 
         $plan = $this->postJson('/api/v1/timeStudyPlans', [
-            'name' => 'Collar day', 'factory_id' => $factoryId, 'template_id' => $f['template'], 'time_study_type' => 'interview_training',
+            'name' => 'Collar day', 'factory_id' => $factoryId, 'template_id' => $f['template'], 'time_study_type' => 'tc_operation',
             'target_per_pair' => 1, 'pairs' => [['operation_id' => $f['operation'], 'employee_id' => $f['employees'][0]]],
         ], $h)->assertOk()->assertJsonPath('data.status', 'draft')->json('data');
         $planId = $plan['id'];
@@ -117,7 +117,7 @@ class TimeStudyPlanApiTest extends TestCase
             $laps[] = ['lap_no' => $n, 'duration_ms' => 30000 + $n * 100, 'down_time_ms' => 0, 'net_ms' => 30000 + $n * 100, 'is_excluded' => false];
         }
         $this->postJson('/api/v1/timeStudies', [
-            'factory_id' => $factoryId, 'study_date' => now()->toDateString(), 'time_study_type' => 'interview_training', 'operation_id' => $f['operation'],
+            'factory_id' => $factoryId, 'study_date' => now()->toDateString(), 'time_study_type' => 'tc_operation', 'operation_id' => $f['operation'],
             'employee_id' => $f['employees'][0], 'template_version_id' => $plan['template']['version_id'], 'time_study_plan_item_id' => $itemId,
             'total_down_time_ms' => 0, 'total_hold_ms' => 0, 'total_cycle_ms' => array_sum(array_column($laps, 'duration_ms')), 'laps' => $laps,
         ], $h)->assertOk();

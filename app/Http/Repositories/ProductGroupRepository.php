@@ -3,6 +3,7 @@
 namespace App\Http\Repositories;
 
 use App\ProductGroup;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Exception;
 
@@ -21,7 +22,11 @@ class ProductGroupRepository
       Utilities::extractError($validator);
     }
     try {
-      $model = ProductGroup::create($rec);
+      $model = DB::transaction(function () use ($rec) {
+        $model = ProductGroup::create($rec);
+        self::addFamilies($model, $rec['add_product_family_ids'] ?? []);
+        return $model;
+      });
     } catch (Exception $e) {
       throw new \App\Exceptions\GeneralException($e->getMessage());
     }
@@ -45,11 +50,25 @@ class ProductGroupRepository
       Utilities::extractError($validator);
     }
     try {
-      $model->update($rec);
+      DB::transaction(function () use ($model, $rec) {
+        $model->update($rec);
+        self::addFamilies($model, $rec['add_product_family_ids'] ?? []);
+      });
     } catch (Exception $e) {
       throw new \App\Exceptions\GeneralException($e->getMessage());
     }
     return $model;
+  }
+
+  /** Additive only: a family keeps its other groups, and is removed from one on the family's own form. */
+  private static function addFamilies(ProductGroup $group, array $familyIds): void
+  {
+    if (!$familyIds) {
+      return;
+    }
+    $attached = $group->productFamilies()->syncWithoutDetaching($familyIds)['attached'];
+    // So a family form opened before this cannot save over the new link.
+    $group->productFamilies()->whereIn('product_families.id', $attached)->get()->each->touch();
   }
 
   public static function createMultipleRecs($master_id, array $recs)
